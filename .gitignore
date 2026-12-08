@@ -1,0 +1,28 @@
+# Build output
+/node_modules/
+/dist/
+/src-tauri/target/
+/src-tauri/gen/
+*.tsbuildinfo
+*.log
+
+# Scratch: test renders, screenshots, logs, worktrees (see AGENTS.md)
+/debug/
+
+# Local agent instructions and planning state (never committed)
+/AGENTS.md
+/CLAUDE.md
+/PROJECT_PLAN.md
+/PROGRESS.md
+/LOG.md
+
+# Docs stay local except the chosen folders
+/docs/*
+!/docs/adr/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.sw?

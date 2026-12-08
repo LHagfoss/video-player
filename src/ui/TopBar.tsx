@@ -1,0 +1,33 @@
+import { startDragging, toggleFullscreen } from "../ipc/player";
+import { usePlayerStore } from "../state/player";
+import { useUiStore } from "../state/ui";
+
+export function TopBar() {
+  const filename = usePlayerStore((s) => s.filename);
+  const visible = useUiStore((s) => s.chromeVisible);
+  const setHovering = useUiStore((s) => s.setHoveringChrome);
+
+  return (
+    <header
+      role="toolbar"
+      aria-label="Window title bar"
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      onMouseDown={(e) => {
+        if (e.button === 0 && e.detail === 1) {
+          void startDragging().catch(() => {});
+        }
+      }}
+      onDoubleClick={() => {
+        void toggleFullscreen().catch(() => {});
+      }}
+      className={`fixed inset-x-0 top-0 z-20 flex h-10 items-center justify-center bg-gradient-to-b from-black/55 to-transparent px-24 transition-opacity duration-200 ease-out ${
+        visible ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+      }`}
+    >
+      <span className="truncate text-[13px] font-medium tracking-[-0.01em] text-fg/88 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+        {filename ?? "video-player"}
+      </span>
+    </header>
+  );
+}
