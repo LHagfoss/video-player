@@ -3,9 +3,11 @@ import { usePlayerStore } from "../state/player";
 import { useUiStore } from "../state/ui";
 
 export function TopBar() {
+  const hasFile = usePlayerStore((s) => s.hasFile);
   const filename = usePlayerStore((s) => s.filename);
-  const visible = useUiStore((s) => s.chromeVisible);
+  const chromeVisible = useUiStore((s) => s.chromeVisible);
   const setHovering = useUiStore((s) => s.setHoveringChrome);
+  const visible = !hasFile || chromeVisible;
 
   return (
     <header
@@ -26,7 +28,7 @@ export function TopBar() {
       }`}
     >
       <span className="truncate text-[13px] font-medium tracking-[-0.01em] text-fg/88 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
-        {filename ?? "video-player"}
+        {filename ?? "VidP"}
       </span>
     </header>
   );

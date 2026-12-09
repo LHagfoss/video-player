@@ -65,19 +65,19 @@ jobs:
       - name: Bundle libmpv dylibs and ad-hoc sign
         run: |
           chmod +x scripts/bundle-macos-mpv.sh
-          scripts/bundle-macos-mpv.sh "src-tauri/target/release/bundle/macos/video-player.app" "-"
+          scripts/bundle-macos-mpv.sh "src-tauri/target/release/bundle/macos/VidP.app" "-"
 
       - name: Smoke-test self-contained binary
         run: |
-          "src-tauri/target/release/bundle/macos/video-player.app/Contents/MacOS/video-player" doctor --json
+          "src-tauri/target/release/bundle/macos/VidP.app/Contents/MacOS/vidp" doctor --json
 
       - name: Archive .app bundle
         shell: bash
         run: |
           mkdir -p release-assets
-          ASSET="video-player-${{ steps.version.outputs.version }}-macos-aarch64.app.zip"
+          ASSET="VidP-${{ steps.version.outputs.version }}-macos-aarch64.app.zip"
           ditto -c -k --sequesterRsrc --keepParent \
-            "src-tauri/target/release/bundle/macos/video-player.app" \
+            "src-tauri/target/release/bundle/macos/VidP.app" \
             "release-assets/${ASSET}"
           ls -lh "release-assets/${ASSET}"
 
@@ -114,6 +114,6 @@ jobs:
           else
             gh release create "$TAG" release-assets/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "video-player $TAG" \
+              --title "VidP $TAG" \
               --generate-notes
           fi

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "video-player",
-  "version": "0.1.1",
-  "identifier": "dev.lhagfoss.videoplayer",
+  "productName": "VidP",
+  "version": "0.1.2",
+  "identifier": "dev.lhagfoss.vidp",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "video-player",
+        "title": "VidP",
         "width": 1280,
         "height": 720,
         "minWidth": 480,

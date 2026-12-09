@@ -89,6 +89,52 @@ pub fn start_dragging(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn set_aspect_ratio(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    ratio: String,
+) -> Result<(), String> {
+    match ratio.as_str() {
+        "free" => {
+            state.player.set_video_aspect("-1")?;
+            video::set_window_aspect_ratio(&window, 0.0, 0.0, false);
+            Ok(())
+        }
+        "auto" => {
+            state.player.set_video_aspect("-1")?;
+            let snap = state.player.snapshot();
+            if snap.video_width > 0 && snap.video_height > 0 {
+                video::set_window_aspect_ratio(
+                    &window,
+                    snap.video_width as f64,
+                    snap.video_height as f64,
+                    true,
+                );
+            }
+            Ok(())
+        }
+        custom => {
+            let (w, h) = parse_aspect_ratio(custom)
+                .ok_or_else(|| format!("invalid aspect ratio: {custom}"))?;
+            state.player.set_video_aspect(custom)?;
+            video::set_window_aspect_ratio(&window, w, h, true);
+            Ok(())
+        }
+    }
+}
+
+fn parse_aspect_ratio(s: &str) -> Option<(f64, f64)> {
+    let (a, b) = s.split_once(':')?;
+    let w: f64 = a.trim().parse().ok()?;
+    let h: f64 = b.trim().parse().ok()?;
+    if w > 0.0 && h > 0.0 {
+        Some((w, h))
+    } else {
+        None
+    }
+}
+
+#[tauri::command]
 pub fn ui_ready(app: AppHandle, state: State<'_, AppState>) -> StartupTimings {
     if state.timing.mark_ui_ready() {
         app.exit(0);

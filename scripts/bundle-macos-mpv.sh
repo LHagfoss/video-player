@@ -8,7 +8,7 @@ set -euo pipefail
 
 APP_PATH="${1:-}"
 SIGN_IDENTITY="${2:--}"
-BUNDLE_ID="dev.lhagfoss.videoplayer"
+BUNDLE_ID="dev.lhagfoss.vidp"
 
 if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
     echo "Usage: $0 <path/to/App.app> [sign-identity]" >&2

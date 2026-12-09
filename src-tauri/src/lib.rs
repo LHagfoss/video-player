@@ -108,9 +108,9 @@ pub fn run() {
                 }
             });
 
-            // Show window now that native black background + video layer are attached.
-            let _ = window.show();
-            timing.mark_window_shown();
+            // Defer window.show() to RunEvent::Ready so tao's AppState::set_callback
+            // is registered before AppKit pumps events (fixes cold-launch Finder Open With).
+            let _ = window;
 
             Ok(())
         })
@@ -129,19 +129,38 @@ pub fn run() {
             commands::set_cursor_visible,
             commands::toggle_fullscreen,
             commands::start_dragging,
+            commands::set_aspect_ratio,
             commands::ui_ready,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building video-player");
+        .expect("error while building VidP");
 
     app.run(|app_handle, event| {
+        if let tauri::RunEvent::Ready = event {
+            if let Some(window) = app_handle.get_webview_window("main") {
+                let _ = window.show();
+            }
+            if let Some(state) = app_handle.try_state::<AppState>() {
+                state.timing.mark_window_shown();
+            }
+        }
         #[cfg(target_os = "macos")]
-        if let tauri::RunEvent::Opened { ref urls } = event
-            && let Some(first) = urls.first()
-            && let Ok(path) = first.to_file_path()
-            && let Some(state) = app_handle.try_state::<AppState>()
-        {
-            let _ = state.player.load_file(&path);
+        if let tauri::RunEvent::Opened { ref urls } = event {
+            for url in urls {
+                if let Ok(path) = url.to_file_path() {
+                    if let Some(state) = app_handle.try_state::<AppState>()
+                        && let Err(e) = state.player.load_file(&path)
+                    {
+                        eprintln!("[open] failed to load {}: {e}", path.display());
+                    }
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        video::set_chrome_visible(&window, false);
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                    break;
+                }
+            }
         }
         if let tauri::RunEvent::Exit = event
             && let Some(state) = app_handle.try_state::<AppState>()

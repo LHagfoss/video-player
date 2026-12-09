@@ -18,9 +18,9 @@
 set -euo pipefail
 
 REPO="LHagfoss/video-player"
-BUNDLE_ID="dev.lhagfoss.videoplayer"
-APP_NAME="video-player.app"
-CLI_NAME="video-player"
+BUNDLE_ID="dev.lhagfoss.vidp"
+APP_NAME="VidP.app"
+CLI_NAME="vidp"
 
 VERSION="${VIDEO_PLAYER_VERSION:-}"
 BIN_DIR=""
@@ -199,7 +199,7 @@ install_macos() {
     need_cmd codesign
 
     local asset
-    asset="$(find_manifest_asset '^video-player-.*-macos-aarch64\.app\.zip$')"
+    asset="$(find_manifest_asset '^VidP-.*-macos-aarch64\.app\.zip$')"
     [ -n "$asset" ] || die "Release $LATEST_TAG does not include a macOS arm64 .app.zip asset."
 
     local zip_path="$TMP_DIR/$asset"

@@ -99,6 +99,10 @@ export function startDragging(): Promise<void> {
   return invoke("start_dragging");
 }
 
+export function setAspectRatio(ratio: string): Promise<void> {
+  return invoke("set_aspect_ratio", { ratio });
+}
+
 export function notifyUiReady(): Promise<StartupTimings> {
   return invoke<StartupTimings>("ui_ready");
 }

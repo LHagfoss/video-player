@@ -1,9 +1,16 @@
 import { ListVideo, PictureInPicture2, Settings } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { seekAbsolute, seekRelative, setVolume, toggleMute, togglePause } from "../ipc/player";
+import {
+  seekAbsolute,
+  seekRelative,
+  setAspectRatio,
+  setVolume,
+  toggleMute,
+  togglePause,
+} from "../ipc/player";
 import { formatTimePadded } from "../lib/time";
 import { usePlayerStore } from "../state/player";
-import { useUiStore } from "../state/ui";
+import { aspectRatioLabel, useUiStore } from "../state/ui";
 import { Glass } from "./Glass";
 
 function SpeakerGlyph({ muted, volume }: { muted: boolean; volume: number }) {
@@ -89,6 +96,8 @@ export function Osc() {
   const visible = useUiStore((s) => s.chromeVisible);
   const showRemaining = useUiStore((s) => s.showRemaining);
   const toggleShowRemaining = useUiStore((s) => s.toggleShowRemaining);
+  const aspectRatio = useUiStore((s) => s.aspectRatio);
+  const cycleAspectRatio = useUiStore((s) => s.cycleAspectRatio);
   const setHovering = useUiStore((s) => s.setHoveringChrome);
   const showHud = useUiStore((s) => s.showHud);
 
@@ -311,6 +320,19 @@ export function Osc() {
 
           {/* Right utilities */}
           <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const next = cycleAspectRatio();
+                void setAspectRatio(next).catch(() => {});
+                showHud("Aspect Ratio", aspectRatioLabel(next));
+              }}
+              aria-label={`Aspect ratio: ${aspectRatioLabel(aspectRatio)}`}
+              title="Cycle aspect ratio (A)"
+              className="flex h-7 items-center justify-center rounded-md border border-white/15 bg-white/8 px-2 text-[11px] font-medium tabular-nums text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/14 hover:text-control-hover active:scale-95"
+            >
+              {aspectRatioLabel(aspectRatio)}
+            </button>
             <button
               type="button"
               onClick={() => showHud("Picture in Picture", "Coming in M3")}

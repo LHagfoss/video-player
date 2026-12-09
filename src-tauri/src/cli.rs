@@ -11,7 +11,13 @@ pub enum CliAction {
 pub fn parse_args() -> Result<CliAction, String> {
     use lexopt::prelude::*;
 
-    let mut parser = lexopt::Parser::from_env();
+    // Filter out macOS LaunchServices `-psn_*` process serial number flags
+    // before handing args to lexopt (otherwise lexopt parses `-p -s -n ...`).
+    let args: Vec<std::ffi::OsString> = std::env::args_os()
+        .skip(1)
+        .filter(|a| !a.to_string_lossy().starts_with("-psn_"))
+        .collect();
+    let mut parser = lexopt::Parser::from_iter(args);
     let mut subcmd: Option<String> = None;
     let mut positionals: Vec<String> = Vec::new();
     let mut json = false;
@@ -29,10 +35,6 @@ pub fn parse_args() -> Result<CliAction, String> {
                 }
             }
             other => {
-                // Ignore macOS LaunchServices -psn_* flags when launched from Finder.
-                if let Short('p') = other {
-                    continue;
-                }
                 return Err(format!("unexpected argument: {other:?}"));
             }
         }
@@ -43,7 +45,7 @@ pub fn parse_args() -> Result<CliAction, String> {
             let file = positionals
                 .into_iter()
                 .next()
-                .ok_or_else(|| "usage: video-player bench <file> [--json]".to_string())?;
+                .ok_or_else(|| "usage: vidp bench <file> [--json]".to_string())?;
             let path = PathBuf::from(file);
             if !path.exists() {
                 return Err(format!("file not found: {}", path.display()));
@@ -59,5 +61,5 @@ pub fn parse_args() -> Result<CliAction, String> {
 }
 
 pub fn usage() -> &'static str {
-    "video-player [file]\nvideo-player bench <file> [--json]\nvideo-player doctor [--json]"
+    "vidp [file]\nvidp bench <file> [--json]\nvidp doctor [--json]"
 }

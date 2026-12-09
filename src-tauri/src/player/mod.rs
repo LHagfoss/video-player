@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub const PLAYER_EVENT_NAME: &str = "player:event";
 
@@ -262,6 +262,14 @@ impl Player {
         Ok(next)
     }
 
+    pub fn set_video_aspect(&self, ratio: &str) -> Result<(), String> {
+        let name = CString::new("video-aspect-override").unwrap();
+        let val = CString::new(ratio).map_err(|e| e.to_string())?;
+        let err =
+            unsafe { ffi::mpv_set_property_string(self.handle.0, name.as_ptr(), val.as_ptr()) };
+        check_err(err, "set video-aspect-override")
+    }
+
     pub fn command(&self, args: &[&str]) -> Result<(), String> {
         let c_args: Vec<CString> = args
             .iter()
@@ -392,6 +400,11 @@ fn run_event_loop(
                             s.video_height
                         };
                         if w > 0 && h > 0 {
+                            if let Some(win) = app.get_webview_window("main") {
+                                crate::video::set_window_aspect_ratio(
+                                    &win, w as f64, h as f64, true,
+                                );
+                            }
                             let _ = app.emit(
                                 PLAYER_EVENT_NAME,
                                 PlayerEvent::VideoSize {
@@ -409,6 +422,11 @@ fn run_event_loop(
                             s.video_width
                         };
                         if w > 0 && h > 0 {
+                            if let Some(win) = app.get_webview_window("main") {
+                                crate::video::set_window_aspect_ratio(
+                                    &win, w as f64, h as f64, true,
+                                );
+                            }
                             let _ = app.emit(
                                 PLAYER_EVENT_NAME,
                                 PlayerEvent::VideoSize {

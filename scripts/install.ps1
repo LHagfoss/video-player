@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Repo = "LHagfoss/video-player"
-$CliName = "video-player.exe"
+$CliName = "vidp.exe"
 $AddToPath = -not ($NoCli -or $env:VIDEO_PLAYER_NO_CLI -eq "1")
 $Artifacts = $env:VIDEO_PLAYER_INSTALL_ARTIFACTS
 
@@ -145,8 +145,8 @@ try {
         return $Path
     }
 
-    $SetupAsset = $ManifestMap.Keys | Where-Object { $_ -match '^video-player-.*-windows-x64-setup\.exe$' } | Select-Object -First 1
-    $ZipAsset = $ManifestMap.Keys | Where-Object { $_ -match '^video-player-.*-windows-x86_64\.zip$' } | Select-Object -First 1
+    $SetupAsset = $ManifestMap.Keys | Where-Object { $_ -match '^VidP-.*-windows-x64-setup\.exe$' } | Select-Object -First 1
+    $ZipAsset = $ManifestMap.Keys | Where-Object { $_ -match '^VidP-.*-windows-x86_64\.zip$' } | Select-Object -First 1
 
     if (-not $SetupAsset -and -not $ZipAsset) {
         Write-Err "Release $LatestTag does not include a Windows build yet. Prebuilt Windows installers will be enabled once the Windows backend ships."

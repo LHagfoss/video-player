@@ -44,3 +44,14 @@ pub fn set_cursor_visible(window: &WebviewWindow, visible: bool) {
         let _ = (window, visible);
     }
 }
+
+pub fn set_window_aspect_ratio(window: &WebviewWindow, width: f64, height: f64, resize: bool) {
+    #[cfg(target_os = "macos")]
+    {
+        macos::set_window_aspect_ratio(window, width, height, resize);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, width, height, resize);
+    }
+}

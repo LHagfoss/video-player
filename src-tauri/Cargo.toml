@@ -1,9 +1,14 @@
 [package]
 name = "video-player"
-version = "0.1.1"
-description = "A clean, native-feeling video player built on libmpv and Tauri"
+version = "0.1.2"
+description = "VidP — a clean, native-feeling video player built on libmpv and Tauri"
 edition = "2024"
 publish = false
+default-run = "vidp"
+
+[[bin]]
+name = "vidp"
+path = "src/main.rs"
 
 [lib]
 name = "video_player_lib"

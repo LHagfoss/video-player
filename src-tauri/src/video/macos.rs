@@ -502,3 +502,52 @@ pub fn set_cursor_visible(window: &WebviewWindow, visible: bool) {
         });
     });
 }
+
+/// Lock the macOS window's content aspect ratio natively via AppKit, and optionally
+/// snap the window size to match (clamped to 85% of the current monitor, skipped in fullscreen).
+/// Passing `width <= 0.0 || height <= 0.0` unlocks free resizing.
+pub fn set_window_aspect_ratio(window: &WebviewWindow, width: f64, height: f64, resize: bool) {
+    let Ok(ns_window_ptr) = window.ns_window().map(|p| p as usize) else {
+        return;
+    };
+    let is_fullscreen = window.is_fullscreen().unwrap_or(false);
+    let max_bounds = window.current_monitor().ok().flatten().map(|m| {
+        let scale = m.scale_factor();
+        let sz = m.size();
+        (
+            (sz.width as f64 / scale) * 0.85,
+            (sz.height as f64 / scale) * 0.85,
+        )
+    });
+
+    let _ = window.run_on_main_thread(move || {
+        let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
+        if width <= 0.0 || height <= 0.0 {
+            ns_window.setResizeIncrements(NSSize::new(1.0, 1.0));
+            return;
+        }
+
+        ns_window.setContentAspectRatio(NSSize::new(width, height));
+
+        if resize && !is_fullscreen {
+            let ratio = width / height;
+            let current_w = ns_window
+                .contentView()
+                .map(|v| v.bounds().size.width)
+                .unwrap_or(1280.0);
+            let (max_w, max_h) = max_bounds.unwrap_or((1440.0, 900.0));
+
+            let mut target_w = current_w.clamp(480.0, max_w.max(480.0));
+            let mut target_h = target_w / ratio;
+            if target_h > max_h {
+                target_h = max_h.max(270.0);
+                target_w = target_h * ratio;
+            }
+            if target_h < 270.0 {
+                target_h = 270.0;
+                target_w = (target_h * ratio).min(max_w.max(480.0));
+            }
+            ns_window.setContentSize(NSSize::new(target_w.round(), target_h.round()));
+        }
+    });
+}

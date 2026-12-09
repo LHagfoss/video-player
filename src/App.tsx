@@ -2,16 +2,18 @@ import { Film } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import {
   seekRelative,
+  setAspectRatio,
   setChromeVisible as setNativeChromeVisible,
   setCursorVisible as setNativeCursorVisible,
   setVolume,
+  startDragging,
   toggleFullscreen,
   toggleMute,
   togglePause,
 } from "./ipc/player";
 import { formatTimePadded } from "./lib/time";
 import { initPlayerBridge, usePlayerStore } from "./state/player";
-import { useUiStore } from "./state/ui";
+import { aspectRatioLabel, useUiStore } from "./state/ui";
 import { HudPill } from "./ui/HudPill";
 import { Osc } from "./ui/Osc";
 import { TopBar } from "./ui/TopBar";
@@ -128,6 +130,14 @@ export function App() {
             .catch(() => {});
           break;
         }
+        case "a":
+        case "A": {
+          e.preventDefault();
+          const next = useUiStore.getState().cycleAspectRatio();
+          void setAspectRatio(next).catch(() => {});
+          showHud("Aspect Ratio", aspectRatioLabel(next));
+          break;
+        }
       }
     };
 
@@ -175,10 +185,25 @@ export function App() {
     }
   };
 
+  const handleSurfaceMouseDown = (e: React.MouseEvent<HTMLElement>) => {
+    if (e.button === 0 && e.detail === 1 && e.target === e.currentTarget) {
+      void startDragging().catch(() => {});
+    }
+  };
+
   if (!hasFile) {
     return (
-      <main className="flex h-full items-center justify-center bg-bg text-fg">
-        <div className="animate-fade-up flex flex-col items-center gap-3 text-fg-muted">
+      <main
+        onMouseDown={handleSurfaceMouseDown}
+        onDoubleClick={(e) => {
+          if (e.target === e.currentTarget) {
+            void toggleFullscreen().catch(() => {});
+          }
+        }}
+        className="relative flex h-full items-center justify-center bg-bg text-fg"
+      >
+        <TopBar />
+        <div className="pointer-events-none animate-fade-up flex flex-col items-center gap-3 text-fg-muted">
           <Film className="size-10" strokeWidth={1.5} />
           <p className="text-sm">Drop a video to play</p>
         </div>
@@ -193,6 +218,7 @@ export function App() {
         if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
         setChromeVisible(false);
       }}
+      onMouseDown={handleSurfaceMouseDown}
       onDoubleClick={(e) => {
         if (e.target === e.currentTarget) {
           void toggleFullscreen().catch(() => {});
