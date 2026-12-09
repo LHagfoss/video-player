@@ -47,6 +47,14 @@ function flush() {
   }
 }
 
+export function syncGlassNow() {
+  if (scheduledRaf) {
+    cancelAnimationFrame(scheduledRaf);
+    scheduledRaf = 0;
+  }
+  flush();
+}
+
 export function scheduleGlassSync(animateMs = 0) {
   if (animateMs > 0) {
     animateUntilMs = Math.max(animateUntilMs, performance.now() + animateMs);
@@ -70,5 +78,5 @@ export function unregisterGlass(id: string) {
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("resize", () => scheduleGlassSync(0), { passive: true });
+  window.addEventListener("resize", () => syncGlassNow(), { passive: true });
 }

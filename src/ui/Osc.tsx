@@ -108,6 +108,7 @@ export function Osc() {
   const [scrubbing, setScrubbing] = useState(false);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverX, setHoverX] = useState(0);
+  const [hoverRatio, setHoverRatio] = useState(0);
   const [draggingVol, setDraggingVol] = useState(false);
 
   // Smoothly interpolate playhead between 10 Hz mpv ticks ONLY while playing & visible.
@@ -153,8 +154,10 @@ export function Osc() {
     if (el && duration > 0) {
       const rect = el.getBoundingClientRect();
       const x = Math.min(rect.width, Math.max(0, e.clientX - rect.left));
-      setHoverX(x);
-      setHoverTime((x / rect.width) * duration);
+      const ratio = rect.width > 0 ? x / rect.width : 0;
+      setHoverX(Math.min(rect.width - 24, Math.max(24, x)));
+      setHoverRatio(ratio);
+      setHoverTime(ratio * duration);
     }
     if (scrubbing) {
       seekFromClientX(e.clientX, true);
@@ -238,26 +241,26 @@ export function Osc() {
     >
       <Glass
         glassId="osc"
-        radius={16}
+        radius={18}
         visible={visible}
         onMouseEnter={() => setHovering(true)}
         onMouseLeave={() => {
           setHovering(false);
           setHoverTime(null);
         }}
-        className={`w-full max-w-[620px] px-5 pt-3.5 pb-3 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`@container w-full max-w-[600px] px-4 pt-3.5 pb-3 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] @sm:px-5 ${
           visible ? "translate-y-0 scale-100 opacity-100" : "translate-y-2 scale-[0.985] opacity-0"
         }`}
       >
         {/* Top row: Volume | Transport | Utility */}
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 @sm:gap-4">
           {/* Volume */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={handleMute}
               aria-label={muted ? "Unmute" : "Mute"}
-              className="flex size-7 items-center justify-center rounded-md text-control transition-[color,transform] duration-150 ease-out hover:text-control-hover active:scale-90"
+              className="flex size-7 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
             >
               <SpeakerGlyph muted={muted} volume={volume} />
             </button>
@@ -273,7 +276,7 @@ export function Osc() {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(volRatio * 100)}
-              className="group relative flex h-6 w-[112px] cursor-pointer items-center touch-none"
+              className="group relative flex h-6 w-full min-w-[44px] max-w-[104px] cursor-pointer items-center touch-none"
             >
               <div className="relative h-[5px] w-full overflow-hidden rounded-full bg-track transition-[height] duration-150 ease-out group-hover:h-[6px]">
                 <div
@@ -282,7 +285,7 @@ export function Osc() {
                 />
               </div>
               <div
-                className={`pointer-events-none absolute top-1/2 h-[12px] w-[20px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-playhead shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-150 ease-out ${
+                className={`pointer-events-none absolute top-1/2 h-[12px] w-[19px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-playhead shadow-[0_1px_4px_rgba(0,0,0,0.45),0_0_0_0.5px_rgba(255,255,255,0.2)] transition-transform duration-150 ease-out ${
                   draggingVol ? "scale-110" : "group-hover:scale-105"
                 }`}
                 style={{ left: `${volRatio * 100}%` }}
@@ -291,12 +294,12 @@ export function Osc() {
           </div>
 
           {/* Center transport */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 @sm:gap-6">
             <button
               type="button"
               onClick={() => handleJump(-10)}
               aria-label="Rewind 10 seconds"
-              className="flex size-9 items-center justify-center rounded-lg text-control transition-[color,transform] duration-150 ease-out hover:text-control-hover active:scale-90"
+              className="flex size-9 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
             >
               <RewindGlyph />
             </button>
@@ -304,7 +307,7 @@ export function Osc() {
               type="button"
               onClick={handleTogglePlay}
               aria-label={paused ? "Play" : "Pause"}
-              className="flex size-10 items-center justify-center rounded-lg text-control transition-[color,transform] duration-150 ease-out hover:text-control-hover active:scale-90"
+              className="flex size-10 items-center justify-center rounded-xl text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
             >
               <PlayPauseGlyph paused={paused} />
             </button>
@@ -312,14 +315,14 @@ export function Osc() {
               type="button"
               onClick={() => handleJump(10)}
               aria-label="Forward 10 seconds"
-              className="flex size-9 items-center justify-center rounded-lg text-control transition-[color,transform] duration-150 ease-out hover:text-control-hover active:scale-90"
+              className="flex size-9 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
             >
               <ForwardGlyph />
             </button>
           </div>
 
           {/* Right utilities */}
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex min-w-0 items-center justify-end gap-0.5 @sm:gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -329,7 +332,11 @@ export function Osc() {
               }}
               aria-label={`Aspect ratio: ${aspectRatioLabel(aspectRatio)}`}
               title="Cycle aspect ratio (A)"
-              className="flex h-7 items-center justify-center rounded-md border border-white/15 bg-white/8 px-2 text-[11px] font-medium tabular-nums text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/14 hover:text-control-hover active:scale-95"
+              className={`flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-[11px] font-medium tabular-nums tracking-[0.01em] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.15] hover:text-control-hover active:scale-95 ${
+                aspectRatio !== "auto"
+                  ? "bg-white/[0.18] text-control-hover"
+                  : "bg-white/[0.07] text-control"
+              }`}
             >
               {aspectRatioLabel(aspectRatio)}
             </button>
@@ -337,7 +344,7 @@ export function Osc() {
               type="button"
               onClick={() => showHud("Picture in Picture", "Coming in M3")}
               aria-label="Picture in Picture"
-              className="flex size-8 items-center justify-center rounded-lg text-control transition-[color,transform] duration-150 ease-out hover:text-control-hover active:scale-90"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
             >
               <PictureInPicture2 className="size-[18px]" strokeWidth={1.8} />
             </button>
@@ -345,7 +352,7 @@ export function Osc() {
               type="button"
               onClick={() => showHud("Tracks", "Audio & subtitles in M3")}
               aria-label="Tracks and subtitles"
-              className="flex size-8 items-center justify-center rounded-lg text-control transition-[color,transform] duration-150 ease-out hover:text-control-hover active:scale-90"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
             >
               <ListVideo className="size-[18px]" strokeWidth={1.8} />
             </button>
@@ -353,7 +360,7 @@ export function Osc() {
               type="button"
               onClick={() => showHud("Settings", "Coming in M3")}
               aria-label="Settings"
-              className="flex size-8 items-center justify-center rounded-lg text-control transition-[color,transform] duration-150 ease-out hover:text-control-hover active:scale-90"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
             >
               <Settings className="size-[18px]" strokeWidth={1.8} />
             </button>
@@ -382,7 +389,7 @@ export function Osc() {
           >
             {hoverTime !== null ? (
               <div
-                className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-glass-border bg-black/75 px-2 py-0.5 text-[11px] font-medium tabular-nums text-fg shadow-md"
+                className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-glass-border bg-black/80 px-2 py-0.5 text-[11px] font-medium tabular-nums text-fg shadow-md"
                 style={{ left: `${hoverX}px` }}
               >
                 {formatTimePadded(hoverTime)}
@@ -390,15 +397,23 @@ export function Osc() {
             ) : null}
 
             <div className="relative h-[5px] w-full overflow-hidden rounded-full bg-track transition-[height] duration-150 ease-out group-hover:h-[7px]">
+              {hoverTime !== null ? (
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-white/15"
+                  style={{ width: `${hoverRatio * 100}%` }}
+                />
+              ) : null}
               <div
-                className="h-full rounded-full bg-track-fill"
+                className="relative h-full rounded-full bg-track-fill"
                 style={{ width: `${progress * 100}%` }}
               />
             </div>
 
             <div
-              className={`pointer-events-none absolute top-1/2 h-[18px] w-[3.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-playhead shadow-[0_1px_4px_rgba(0,0,0,0.55)] transition-transform duration-150 ease-out ${
-                scrubbing ? "scale-y-115 scale-x-110" : "group-hover:scale-y-110"
+              className={`pointer-events-none absolute top-1/2 h-[17px] w-[3.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-playhead transition-transform duration-150 ease-out ${
+                scrubbing
+                  ? "scale-y-115 scale-x-110 shadow-[0_0_8px_rgba(255,255,255,0.4),0_1px_4px_rgba(0,0,0,0.55)]"
+                  : "shadow-[0_1px_4px_rgba(0,0,0,0.55)] group-hover:scale-y-110"
               }`}
               style={{ left: `${progress * 100}%` }}
             />

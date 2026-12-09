@@ -13,7 +13,6 @@ use objc2_app_kit::{
 use objc2_core_foundation::CFTimeInterval;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::{CALayer, CAOpenGLLayer, CATransaction};
-use std::cell::Cell;
 use std::ffi::{CString, c_char, c_int, c_uint, c_void};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -483,23 +482,29 @@ pub fn set_chrome_visible(window: &WebviewWindow, visible: bool) {
     });
 }
 
-thread_local! {
-    static CURSOR_HIDDEN: Cell<bool> = const { Cell::new(false) };
-}
-
 pub fn set_cursor_visible(window: &WebviewWindow, visible: bool) {
+    let Ok(ns_window_ptr) = window.ns_window().map(|p| p as usize) else {
+        return;
+    };
     let _ = window.run_on_main_thread(move || {
-        CURSOR_HIDDEN.with(|hidden| {
-            let want_hidden = !visible;
-            if hidden.get() != want_hidden {
-                if want_hidden {
-                    NSCursor::hide();
-                } else {
-                    NSCursor::unhide();
-                }
-                hidden.set(want_hidden);
-            }
-        });
+        if visible {
+            NSCursor::setHiddenUntilMouseMoves(false);
+            return;
+        }
+        let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
+        if !ns_window.isKeyWindow() {
+            return;
+        }
+        let Some(content_view) = ns_window.contentView() else {
+            return;
+        };
+        let bounds = content_view.bounds();
+        let pt = ns_window.mouseLocationOutsideOfEventStream();
+        let inside =
+            pt.x >= 0.0 && pt.x <= bounds.size.width && pt.y >= 0.0 && pt.y <= bounds.size.height;
+        if inside {
+            NSCursor::setHiddenUntilMouseMoves(true);
+        }
     });
 }
 

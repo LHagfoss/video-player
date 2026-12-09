@@ -1,6 +1,8 @@
 mod cli;
 mod commands;
 mod glass;
+#[cfg(target_os = "macos")]
+mod open_macos;
 mod player;
 mod timing;
 mod video;
@@ -62,6 +64,9 @@ pub fn run() {
 
     let timing = Arc::new(TimingRecorder::new(process_start, bench_mode, bench_json));
 
+    #[cfg(target_os = "macos")]
+    open_macos::install();
+
     let app = tauri::Builder::default()
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -80,6 +85,8 @@ pub fn run() {
             glass::init_glass_layer(&window).map_err(std::io::Error::other)?;
 
             // 3. Load initial file immediately — never wait for JS/webview.
+            #[cfg(target_os = "macos")]
+            let initial_file = initial_file.or_else(open_macos::take_pending);
             let has_initial = initial_file.is_some();
             if let Some(ref file) = initial_file
                 && let Err(e) = player.load_file(file)
@@ -90,6 +97,20 @@ pub fn run() {
             // 4. Hide traffic lights at rest when opening directly into a video.
             if has_initial {
                 video::set_chrome_visible(&window, false);
+            }
+
+            #[cfg(target_os = "macos")]
+            {
+                let open_player = Arc::clone(&player);
+                let open_window = window.clone();
+                open_macos::set_handler(move |path| {
+                    if let Err(e) = open_player.load_file(&path) {
+                        eprintln!("[open] failed to load {}: {e}", path.display());
+                    }
+                    video::set_chrome_visible(&open_window, false);
+                    let _ = open_window.show();
+                    let _ = open_window.set_focus();
+                });
             }
 
             app.manage(AppState {
@@ -146,6 +167,7 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { ref urls } = event {
+            eprintln!("[open] run-event Opened: {urls:?}");
             for url in urls {
                 if let Ok(path) = url.to_file_path() {
                     if let Some(state) = app_handle.try_state::<AppState>()

@@ -106,6 +106,21 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
                     v.setMaterial(NSVisualEffectMaterial::HUDWindow);
                     v.setState(NSVisualEffectState::Active);
                     v.setWantsLayer(true);
+                    let mask = match rect.id.as_str() {
+                        // Centered horizontally, anchored to bottom (AppKit non-flipped Y).
+                        "osc" => {
+                            NSAutoresizingMaskOptions::ViewMinXMargin
+                                | NSAutoresizingMaskOptions::ViewMaxXMargin
+                                | NSAutoresizingMaskOptions::ViewMaxYMargin
+                        }
+                        // Anchored to top-left (AppKit non-flipped Y).
+                        "hud" => {
+                            NSAutoresizingMaskOptions::ViewMaxXMargin
+                                | NSAutoresizingMaskOptions::ViewMinYMargin
+                        }
+                        _ => NSAutoresizingMaskOptions::ViewNotSizable,
+                    };
+                    v.setAutoresizingMask(mask);
                     state.container.addSubview(&v);
                     v
                 });

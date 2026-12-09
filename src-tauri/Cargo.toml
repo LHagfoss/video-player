@@ -1,6 +1,6 @@
 [package]
 name = "video-player"
-version = "0.1.3"
+version = "0.1.4"
 description = "VidP — a clean, native-feeling video player built on libmpv and Tauri"
 edition = "2024"
 publish = false
@@ -26,7 +26,7 @@ lexopt = "0.3"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-core-foundation = "0.3"
-objc2-foundation = { version = "0.3", features = ["NSArray", "NSGeometry", "NSObject", "NSString"] }
+objc2-foundation = { version = "0.3", features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSGeometry", "NSObject", "NSString", "NSURL"] }
 objc2-app-kit = { version = "0.3", features = ["NSAppearance", "NSColor", "NSCursor", "NSView", "NSVisualEffectView", "NSWindow"] }
 objc2-quartz-core = { version = "0.3", features = ["CALayer", "CAOpenGLLayer", "CATransaction"] }
 

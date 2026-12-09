@@ -1,5 +1,5 @@
 import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
-import { registerGlass, scheduleGlassSync, unregisterGlass } from "../lib/glassRegistry";
+import { registerGlass, syncGlassNow, unregisterGlass } from "../lib/glassRegistry";
 
 interface GlassProps extends HTMLAttributes<HTMLDivElement> {
   glassId: string;
@@ -31,7 +31,7 @@ export function Glass({
     registerGlass(glassId, el, radius, visible);
 
     const ro = new ResizeObserver(() => {
-      scheduleGlassSync(0);
+      syncGlassNow();
     });
     ro.observe(el);
 

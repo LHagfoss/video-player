@@ -5,8 +5,8 @@
   --color-fg: #f2f2f3;
   --color-fg-muted: #8b8b92;
   --color-glass-tint: rgba(20, 20, 22, 0.36);
-  --color-glass-border: rgba(255, 255, 255, 0.14);
-  --color-glass-highlight: rgba(255, 255, 255, 0.08);
+  --color-glass-border: rgba(255, 255, 255, 0.15);
+  --color-glass-highlight: rgba(255, 255, 255, 0.11);
   --color-control: rgba(235, 235, 240, 0.78);
   --color-control-hover: rgba(255, 255, 255, 0.96);
   --color-track: rgba(255, 255, 255, 0.2);

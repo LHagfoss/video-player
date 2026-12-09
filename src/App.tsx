@@ -1,5 +1,5 @@
 import { Film } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   seekRelative,
   setAspectRatio,
@@ -26,6 +26,8 @@ export function App() {
   const setChromeVisible = useUiStore((s) => s.setChromeVisible);
   const showHud = useUiStore((s) => s.showHud);
 
+  const [pointerInside, setPointerInside] = useState(false);
+
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wheelAxisRef = useRef<{ axis: "x" | "y" | null; resetAt: number }>({
     axis: null,
@@ -43,12 +45,24 @@ export function App() {
     return () => cleanup?.();
   }, []);
 
-  // Keep native traffic lights and cursor in sync with chrome visibility.
+  // Keep native traffic lights in sync with chrome visibility.
   useEffect(() => {
     const showNativeChrome = !hasFile || chromeVisible;
     void setNativeChromeVisible(showNativeChrome).catch(() => {});
-    void setNativeCursorVisible(showNativeChrome).catch(() => {});
   }, [hasFile, chromeVisible]);
+
+  // Only hide the cursor when the pointer is actually inside this window and chrome is hidden.
+  useEffect(() => {
+    const showCursor = !hasFile || chromeVisible || !pointerInside;
+    void setNativeCursorVisible(showCursor).catch(() => {});
+  }, [hasFile, chromeVisible, pointerInside]);
+
+  // Clear pointerInside if the window loses focus so the cursor never hides in another app.
+  useEffect(() => {
+    const onBlur = () => setPointerInside(false);
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, []);
 
   const scheduleIdleHide = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
@@ -213,8 +227,16 @@ export function App() {
 
   return (
     <main
-      onPointerMove={revealChrome}
+      onPointerEnter={() => {
+        setPointerInside(true);
+        revealChrome();
+      }}
+      onPointerMove={() => {
+        setPointerInside(true);
+        revealChrome();
+      }}
       onPointerLeave={() => {
+        setPointerInside(false);
         if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
         setChromeVisible(false);
       }}
