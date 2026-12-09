@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Layered Liquid Glass icon in Contents/Resources/Assets.car, compiled by
+	     scripts/app-icon.ts from src-tauri/icons/AppIcon.icon. Older macOS
+	     versions automatically fall back to CFBundleIconFile (icon.icns). -->
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<!-- Video file associations so macOS Finder offers video-player in
+	     "Open With" and "Change All..." (default video player). -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Video</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.movie</string>
+				<string>public.mpeg-4</string>
+				<string>com.apple.quicktime-movie</string>
+				<string>com.apple.m4v-video</string>
+				<string>public.avi</string>
+				<string>public.mpeg</string>
+				<string>public.mpeg-2-video</string>
+				<string>public.mpeg-2-transport-stream</string>
+				<string>public.3gpp</string>
+				<string>org.matroska.mkv</string>
+				<string>org.webmproject.webm</string>
+				<string>com.microsoft.windows-media-wmv</string>
+			</array>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>mp4</string>
+				<string>mkv</string>
+				<string>mov</string>
+				<string>webm</string>
+				<string>avi</string>
+				<string>m4v</string>
+				<string>ts</string>
+				<string>m2ts</string>
+				<string>flv</string>
+				<string>wmv</string>
+				<string>mpg</string>
+				<string>mpeg</string>
+				<string>ogv</string>
+				<string>3gp</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

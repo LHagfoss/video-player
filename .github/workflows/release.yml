@@ -56,8 +56,11 @@ jobs:
           bun install --frozen-lockfile
           bun run check
 
+      - name: Compile macOS Liquid Glass app icon
+        run: bun scripts/app-icon.ts
+
       - name: Build macOS .app bundle
-        run: bun run tauri build --config src-tauri/tauri.macos.conf.json --bundles app
+        run: bun run tauri build --config src-tauri/tauri.macos.conf.json --config src-tauri/gen-icon/tauri.conf.json --bundles app
 
       - name: Bundle libmpv dylibs and ad-hoc sign
         run: |
