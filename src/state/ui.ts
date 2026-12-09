@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { openVideoDialog } from "../ipc/player";
 
 export interface HudState {
   id: number;
@@ -22,15 +23,19 @@ interface UiStore {
   showRemaining: boolean;
   aspectRatio: AspectRatio;
   hud: HudState | null;
+  /** Last failed Open attempt, shown on the welcome screen. */
+  openError: string | null;
   setChromeVisible: (visible: boolean) => void;
   setHoveringChrome: (hovering: boolean) => void;
   toggleShowRemaining: () => void;
   cycleAspectRatio: () => AspectRatio;
   showHud: (title: string, subtitle: string) => void;
   hideHud: () => void;
+  openVideo: () => Promise<void>;
 }
 
 let hudCounter = 0;
+let openInFlight = false;
 let hudHideTimer: ReturnType<typeof setTimeout> | null = null;
 let hudClearTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -40,6 +45,7 @@ export const useUiStore = create<UiStore>((set, get) => ({
   showRemaining: false,
   aspectRatio: "auto",
   hud: null,
+  openError: null,
 
   setChromeVisible: (visible) => set({ chromeVisible: visible }),
   setHoveringChrome: (hovering) => set({ hoveringChrome: hovering }),
@@ -70,5 +76,18 @@ export const useUiStore = create<UiStore>((set, get) => ({
     if (hudHideTimer) clearTimeout(hudHideTimer);
     if (hudClearTimer) clearTimeout(hudClearTimer);
     set({ hud: null });
+  },
+
+  openVideo: async () => {
+    if (openInFlight) return;
+    openInFlight = true;
+    set({ openError: null });
+    try {
+      await openVideoDialog();
+    } catch (err) {
+      set({ openError: typeof err === "string" ? err : "Couldn't open that file" });
+    } finally {
+      openInFlight = false;
+    }
   },
 }));
