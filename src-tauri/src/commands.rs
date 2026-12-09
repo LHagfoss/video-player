@@ -1,4 +1,5 @@
 use crate::glass::{self, GlassRect};
+use crate::open_panel;
 use crate::player::{Player, PlayerSnapshot};
 use crate::timing::{StartupTimings, TimingRecorder};
 use crate::video;
@@ -23,6 +24,22 @@ pub fn player_load(path: String, state: State<'_, AppState>) -> Result<(), Strin
         return Err(format!("file not found: {}", pb.display()));
     }
     state.player.load_file(&pb)
+}
+
+/// Event carrying `true` while a file is dragged over the window.
+pub const DRAG_EVENT_NAME: &str = "ui:drag";
+
+/// Shows the native Open panel and loads the pick. Returns `false` on cancel.
+/// Async so the panel's modal loop never blocks the IPC thread it answers on.
+#[tauri::command]
+pub async fn open_video_dialog(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    let player = std::sync::Arc::clone(&state.player);
+    tauri::async_runtime::spawn_blocking(move || open_panel::open_and_load(&window, &player))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

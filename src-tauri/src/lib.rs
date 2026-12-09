@@ -1,6 +1,7 @@
 mod cli;
 mod commands;
 mod glass;
+mod open_panel;
 mod player;
 mod timing;
 mod video;
@@ -12,7 +13,7 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use tauri::{DragDropEvent, Manager, WindowEvent};
+use tauri::{DragDropEvent, Emitter, Manager, WindowEvent};
 use timing::TimingRecorder;
 
 #[derive(Serialize)]
@@ -106,14 +107,43 @@ pub fn run() {
 
             // Handle file drag-and-drop onto the window.
             let drop_player = Arc::clone(&player);
+            let drop_handle = app.handle().clone();
             window.on_window_event(move |event| {
-                if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event
+                let WindowEvent::DragDrop(drag) = event else {
+                    return;
+                };
+                // Tell the welcome screen to light up its drop target.
+                let hovering = matches!(
+                    drag,
+                    DragDropEvent::Enter { .. } | DragDropEvent::Over { .. }
+                );
+                let _ = drop_handle.emit(commands::DRAG_EVENT_NAME, hovering);
+                if let DragDropEvent::Drop { paths, .. } = drag
                     && let Some(first) = paths.first()
                     && let Err(e) = drop_player.load_file(first)
                 {
                     eprintln!("[player] failed to load dropped file: {e}");
                 }
             });
+
+            #[cfg(target_os = "macos")]
+            {
+                open_panel::install_menu(app.handle())?;
+                let menu_window = window.clone();
+                let menu_player = Arc::clone(&player);
+                app.on_menu_event(move |_, event| {
+                    if event.id() != open_panel::MENU_OPEN_ID {
+                        return;
+                    }
+                    let (window, player) = (menu_window.clone(), Arc::clone(&menu_player));
+                    // The panel blocks until closed, so keep it off the main thread.
+                    std::thread::spawn(move || {
+                        if let Err(e) = open_panel::open_and_load(&window, &player) {
+                            eprintln!("[open] {e}");
+                        }
+                    });
+                });
+            }
 
             let _ = window;
 
@@ -122,6 +152,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::player_snapshot,
             commands::player_load,
+            commands::open_video_dialog,
             commands::player_toggle_pause,
             commands::player_set_pause,
             commands::player_seek_relative,

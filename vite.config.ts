@@ -16,5 +16,8 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    // WKWebView and WebKitGTK support <link rel="modulepreload"> natively;
+    // the polyfill only costs bytes in the initial chunk.
+    modulePreload: { polyfill: false },
   },
 });

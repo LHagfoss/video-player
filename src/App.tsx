@@ -1,4 +1,3 @@
-import { Film } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   seekRelative,
@@ -17,6 +16,7 @@ import { aspectRatioLabel, useUiStore } from "./state/ui";
 import { HudPill } from "./ui/HudPill";
 import { Osc } from "./ui/Osc";
 import { TopBar } from "./ui/TopBar";
+import { Welcome } from "./ui/Welcome";
 
 const IDLE_HIDE_MS = 2000;
 
@@ -205,25 +205,7 @@ export function App() {
     }
   };
 
-  if (!hasFile) {
-    return (
-      <main
-        onMouseDown={handleSurfaceMouseDown}
-        onDoubleClick={(e) => {
-          if (e.target === e.currentTarget) {
-            void toggleFullscreen().catch(() => {});
-          }
-        }}
-        className="relative flex h-full items-center justify-center bg-bg text-fg"
-      >
-        <TopBar />
-        <div className="pointer-events-none animate-fade-up flex flex-col items-center gap-3 text-fg-muted">
-          <Film className="size-10" strokeWidth={1.5} />
-          <p className="text-sm">Drop a video to play</p>
-        </div>
-      </main>
-    );
-  }
+  if (!hasFile) return <Welcome />;
 
   return (
     <main

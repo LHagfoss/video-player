@@ -52,6 +52,11 @@ export function loadFile(path: string): Promise<void> {
   return invoke("player_load", { path });
 }
 
+/** Native Open panel; resolves `true` once the picked file starts loading, `false` on cancel. */
+export function openVideoDialog(): Promise<boolean> {
+  return invoke<boolean>("open_video_dialog");
+}
+
 export function togglePause(): Promise<boolean> {
   return invoke<boolean>("player_toggle_pause");
 }
@@ -110,4 +115,9 @@ export function notifyUiReady(): Promise<StartupTimings> {
 
 export function listenPlayerEvents(handler: (event: PlayerEvent) => void): Promise<UnlistenFn> {
   return listen<PlayerEvent>("player:event", (ev) => handler(ev.payload));
+}
+
+/** `true` while a file is dragged over the window, `false` when it leaves or drops. */
+export function listenDragHover(handler: (hovering: boolean) => void): Promise<UnlistenFn> {
+  return listen<boolean>("ui:drag", (ev) => handler(ev.payload));
 }
