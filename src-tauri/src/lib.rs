@@ -1,8 +1,6 @@
 mod cli;
 mod commands;
 mod glass;
-#[cfg(target_os = "macos")]
-mod open_macos;
 mod player;
 mod timing;
 mod video;
@@ -12,7 +10,7 @@ use commands::AppState;
 use player::Player;
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{DragDropEvent, Manager, WindowEvent};
 use timing::TimingRecorder;
@@ -63,9 +61,11 @@ pub fn run() {
     };
 
     let timing = Arc::new(TimingRecorder::new(process_start, bench_mode, bench_json));
-
-    #[cfg(target_os = "macos")]
-    open_macos::install();
+    // On macOS cold launch (Finder "Open With" / `open -a`), `RunEvent::Opened`
+    // fires BEFORE `RuntimeRunEvent::Ready` (when `.setup()` runs). Buffer the
+    // path here so `.setup()` picks it up immediately.
+    let pending_open: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
+    let setup_pending_open = Arc::clone(&pending_open);
 
     let app = tauri::Builder::default()
         .setup(move |app| {
@@ -85,8 +85,8 @@ pub fn run() {
             glass::init_glass_layer(&window).map_err(std::io::Error::other)?;
 
             // 3. Load initial file immediately — never wait for JS/webview.
-            #[cfg(target_os = "macos")]
-            let initial_file = initial_file.or_else(open_macos::take_pending);
+            let initial_file =
+                initial_file.or_else(|| setup_pending_open.lock().ok().and_then(|mut g| g.take()));
             let has_initial = initial_file.is_some();
             if let Some(ref file) = initial_file
                 && let Err(e) = player.load_file(file)
@@ -97,20 +97,6 @@ pub fn run() {
             // 4. Hide traffic lights at rest when opening directly into a video.
             if has_initial {
                 video::set_chrome_visible(&window, false);
-            }
-
-            #[cfg(target_os = "macos")]
-            {
-                let open_player = Arc::clone(&player);
-                let open_window = window.clone();
-                open_macos::set_handler(move |path| {
-                    if let Err(e) = open_player.load_file(&path) {
-                        eprintln!("[open] failed to load {}: {e}", path.display());
-                    }
-                    video::set_chrome_visible(&open_window, false);
-                    let _ = open_window.show();
-                    let _ = open_window.set_focus();
-                });
             }
 
             app.manage(AppState {
@@ -129,8 +115,6 @@ pub fn run() {
                 }
             });
 
-            // Defer window.show() to RunEvent::Ready so tao's AppState::set_callback
-            // is registered before AppKit pumps events (fixes cold-launch Finder Open With).
             let _ = window;
 
             Ok(())
@@ -156,7 +140,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building VidP");
 
-    app.run(|app_handle, event| {
+    app.run(move |app_handle, event| {
         if let tauri::RunEvent::Ready = event {
             if let Some(window) = app_handle.get_webview_window("main") {
                 let _ = window.show();
@@ -165,20 +149,23 @@ pub fn run() {
                 state.timing.mark_window_shown();
             }
         }
+        #[cfg(not(target_os = "macos"))]
+        let _ = &pending_open;
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { ref urls } = event {
-            eprintln!("[open] run-event Opened: {urls:?}");
             for url in urls {
                 if let Ok(path) = url.to_file_path() {
-                    if let Some(state) = app_handle.try_state::<AppState>()
-                        && let Err(e) = state.player.load_file(&path)
-                    {
-                        eprintln!("[open] failed to load {}: {e}", path.display());
-                    }
-                    if let Some(window) = app_handle.get_webview_window("main") {
-                        video::set_chrome_visible(&window, false);
-                        let _ = window.show();
-                        let _ = window.set_focus();
+                    if let Some(state) = app_handle.try_state::<AppState>() {
+                        if let Err(e) = state.player.load_file(&path) {
+                            eprintln!("[open] failed to load {}: {e}", path.display());
+                        }
+                        if let Some(window) = app_handle.get_webview_window("main") {
+                            video::set_chrome_visible(&window, false);
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    } else if let Ok(mut slot) = pending_open.lock() {
+                        *slot = Some(path);
                     }
                     break;
                 }
