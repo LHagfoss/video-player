@@ -1,28 +1,28 @@
-# video-player
+# VidP
 
 A clean, fast video player for macOS and Linux, built on libmpv and Tauri.
 
 ## Install
 
-**macOS (Apple Silicon) / Linux:**
-
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LHagfoss/video-player/main/scripts/install.sh | bash
 ```
 
-**Windows (PowerShell — scaffolded, builds coming with Windows backend):**
+Installs `VidP.app` (libmpv bundled) and the `vidp` CLI. macOS on Apple Silicon for now; Linux builds are coming, so build from source until then.
 
-```powershell
-irm https://raw.githubusercontent.com/LHagfoss/video-player/main/scripts/install.ps1 | iex
+## Usage
+
+```sh
+vidp movie.mkv            # open a file
+vidp bench <file> --json  # measure startup
+vidp doctor               # check the setup
 ```
 
-On macOS, `install.sh` verifies `SHA256SUMS`, installs the self-contained `video-player.app` (with `libmpv` bundled — no Homebrew required) to `/Applications` (or `~/Applications`), and symlinks the `video-player` CLI onto your `PATH`.
-
 ## Develop
+
+Needs [bun](https://bun.sh), Rust and libmpv (`brew install mpv` or `pacman -S mpv`).
 
 ```sh
 bun install
 bun run tauri dev
 ```
-
-Development builds link against system `libmpv`: `brew install mpv` (macOS) or `pacman -S mpv` (Arch Linux).
