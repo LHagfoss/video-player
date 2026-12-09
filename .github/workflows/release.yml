@@ -68,6 +68,7 @@ jobs:
           scripts/bundle-macos-mpv.sh "src-tauri/target/release/bundle/macos/VidP.app" "-"
 
       - name: Smoke-test self-contained binary
+        timeout-minutes: 2
         run: |
           "src-tauri/target/release/bundle/macos/VidP.app/Contents/MacOS/vidp" doctor --json
 

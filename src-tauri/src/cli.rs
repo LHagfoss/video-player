@@ -9,15 +9,22 @@ pub enum CliAction {
 }
 
 pub fn parse_args() -> Result<CliAction, String> {
+    parse_args_from(std::env::args_os().skip(1))
+}
+
+fn parse_args_from<I>(raw_args: I) -> Result<CliAction, String>
+where
+    I: IntoIterator<Item = std::ffi::OsString>,
+{
     use lexopt::prelude::*;
 
     // Filter out macOS LaunchServices `-psn_*` process serial number flags
     // before handing args to lexopt (otherwise lexopt parses `-p -s -n ...`).
-    let args: Vec<std::ffi::OsString> = std::env::args_os()
-        .skip(1)
+    let args: Vec<std::ffi::OsString> = raw_args
+        .into_iter()
         .filter(|a| !a.to_string_lossy().starts_with("-psn_"))
         .collect();
-    let mut parser = lexopt::Parser::from_iter(args);
+    let mut parser = lexopt::Parser::from_args(args);
     let mut subcmd: Option<String> = None;
     let mut positionals: Vec<String> = Vec::new();
     let mut json = false;
@@ -62,4 +69,34 @@ pub fn parse_args() -> Result<CliAction, String> {
 
 pub fn usage() -> &'static str {
     "vidp [file]\nvidp bench <file> [--json]\nvidp doctor [--json]"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn os(args: &[&str]) -> Vec<std::ffi::OsString> {
+        args.iter().map(std::ffi::OsString::from).collect()
+    }
+
+    #[test]
+    fn parses_doctor_json() {
+        let action = parse_args_from(os(&["doctor", "--json"])).unwrap();
+        assert!(matches!(action, CliAction::Doctor { json: true }));
+    }
+
+    #[test]
+    fn filters_macos_psn_flag() {
+        let action = parse_args_from(os(&["-psn_0_123456"])).unwrap();
+        assert!(matches!(action, CliAction::Run { file: None }));
+    }
+
+    #[test]
+    fn parses_positional_file() {
+        let action = parse_args_from(os(&["/tmp/movie.mp4"])).unwrap();
+        assert!(matches!(
+            action,
+            CliAction::Run { file: Some(ref p) } if p == std::path::Path::new("/tmp/movie.mp4")
+        ));
+    }
 }
