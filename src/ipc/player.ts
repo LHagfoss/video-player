@@ -34,6 +34,7 @@ export interface GlassRect {
   height: number;
   radius: number;
   opacity: number;
+  viewport_h: number;
 }
 
 export interface StartupTimings {

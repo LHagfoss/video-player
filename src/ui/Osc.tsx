@@ -1,5 +1,5 @@
 import { ListVideo, PictureInPicture2, Settings } from "lucide-react";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react";
 import {
   seekAbsolute,
   seekRelative,
@@ -13,10 +13,13 @@ import { usePlayerStore } from "../state/player";
 import { aspectRatioLabel, useUiStore } from "../state/ui";
 import { Glass } from "./Glass";
 
+const CHROME_BTN =
+  "inline-flex shrink-0 items-center justify-center rounded-md text-control transition-[color,background-color,transform] duration-150 ease-[var(--ease-snappy)] hover:bg-fill hover:text-control-hover active:bg-fill-strong active:scale-95";
+
 function SpeakerGlyph({ muted, volume }: { muted: boolean; volume: number }) {
   const level = muted || volume <= 0 ? 0 : volume < 50 ? 1 : 2;
   return (
-    <svg viewBox="0 0 24 24" className="size-[19px] fill-current" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="size-[17px] fill-current" aria-hidden="true">
       <path d="M3 9.5v5a1 1 0 0 0 1 1h3.2l4.1 3.4a.8.8 0 0 0 1.3-.62V5.72a.8.8 0 0 0-1.3-.62L7.2 8.5H4a1 1 0 0 0-1 1Z" />
       {level >= 1 ? (
         <path
@@ -51,7 +54,7 @@ function SpeakerGlyph({ muted, volume }: { muted: boolean; volume: number }) {
 
 function RewindGlyph() {
   return (
-    <svg viewBox="0 0 28 24" className="size-[26px] fill-current" aria-hidden="true">
+    <svg viewBox="0 0 28 24" className="size-[22px] fill-current" aria-hidden="true">
       <path d="M13.6 5.2a1 1 0 0 0-1.52-.85l-9.6 6.8a1 1 0 0 0 0 1.7l9.6 6.8a1 1 0 0 0 1.52-.85V5.2Z" />
       <path d="M25.6 5.2a1 1 0 0 0-1.52-.85l-9.6 6.8a1 1 0 0 0 0 1.7l9.6 6.8a1 1 0 0 0 1.52-.85V5.2Z" />
     </svg>
@@ -60,7 +63,7 @@ function RewindGlyph() {
 
 function ForwardGlyph() {
   return (
-    <svg viewBox="0 0 28 24" className="size-[26px] fill-current" aria-hidden="true">
+    <svg viewBox="0 0 28 24" className="size-[22px] fill-current" aria-hidden="true">
       <path d="M2.4 5.2a1 1 0 0 1 1.52-.85l9.6 6.8a1 1 0 0 1 0 1.7l-9.6 6.8a1 1 0 0 1-1.52-.85V5.2Z" />
       <path d="M14.4 5.2a1 1 0 0 1 1.52-.85l9.6 6.8a1 1 0 0 1 0 1.7l-9.6 6.8a1 1 0 0 1-1.52-.85V5.2Z" />
     </svg>
@@ -70,13 +73,13 @@ function ForwardGlyph() {
 function PlayPauseGlyph({ paused }: { paused: boolean }) {
   if (paused) {
     return (
-      <svg viewBox="0 0 28 28" className="size-[32px] fill-current" aria-hidden="true">
+      <svg viewBox="0 0 28 28" className="size-[27px] fill-current" aria-hidden="true">
         <path d="M8.5 5.4a1.3 1.3 0 0 1 1.98-1.1l13.2 8.6a1.3 1.3 0 0 1 0 2.2l-13.2 8.6a1.3 1.3 0 0 1-1.98-1.1V5.4Z" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 28 28" className="size-[32px] fill-current" aria-hidden="true">
+    <svg viewBox="0 0 28 28" className="size-[27px] fill-current" aria-hidden="true">
       <rect x="6.5" y="4.5" width="5.5" height="19" rx="1.6" />
       <rect x="16" y="4.5" width="5.5" height="19" rx="1.6" />
     </svg>
@@ -102,14 +105,12 @@ export function Osc() {
   const showHud = useUiStore((s) => s.showHud);
 
   const seekTrackRef = useRef<HTMLDivElement>(null);
-  const volTrackRef = useRef<HTMLDivElement>(null);
 
   const [displayTime, setDisplayTime] = useState(timePos);
   const [scrubbing, setScrubbing] = useState(false);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverX, setHoverX] = useState(0);
   const [hoverRatio, setHoverRatio] = useState(0);
-  const [draggingVol, setDraggingVol] = useState(false);
 
   // Smoothly interpolate playhead between 10 Hz mpv ticks ONLY while playing & visible.
   useEffect(() => {
@@ -128,7 +129,7 @@ export function Osc() {
   }, [timePos, lastTimeSyncMs, paused, visible, duration, scrubbing]);
 
   const progress = duration > 0 ? Math.min(1, Math.max(0, displayTime / duration)) : 0;
-  const volRatio = muted ? 0 : Math.min(1, Math.max(0, volume / 100));
+  const volValue = muted ? 0 : Math.round(Math.min(100, Math.max(0, volume)));
 
   const seekFromClientX = (clientX: number, commit: boolean) => {
     const el = seekTrackRef.current;
@@ -170,34 +171,6 @@ export function Osc() {
     setScrubbing(false);
   };
 
-  const updateVolumeFromClientX = (clientX: number) => {
-    const el = volTrackRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    const next = Math.round(ratio * 100);
-    setLocalVolume(next);
-    void setVolume(next).catch(() => {});
-  };
-
-  const handleVolPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDraggingVol(true);
-    updateVolumeFromClientX(e.clientX);
-  };
-
-  const handleVolPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (draggingVol) {
-      updateVolumeFromClientX(e.clientX);
-    }
-  };
-
-  const handleVolPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (!draggingVol) return;
-    e.currentTarget.releasePointerCapture(e.pointerId);
-    setDraggingVol(false);
-  };
-
   const handleTogglePlay = async () => {
     try {
       const nextPaused = await togglePause();
@@ -235,71 +208,60 @@ export function Osc() {
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-7 z-20 flex justify-center px-6 ${
+      className={`fixed inset-x-0 bottom-6 z-20 flex justify-center px-6 ${
         visible ? "pointer-events-auto" : "pointer-events-none"
       }`}
     >
       <Glass
         glassId="osc"
-        radius={18}
+        radius={15}
         visible={visible}
         onMouseEnter={() => setHovering(true)}
         onMouseLeave={() => {
           setHovering(false);
           setHoverTime(null);
         }}
-        className={`@container w-full max-w-[600px] px-4 pt-3.5 pb-3 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] @sm:px-5 ${
-          visible ? "translate-y-0 scale-100 opacity-100" : "translate-y-2 scale-[0.985] opacity-0"
+        className={`@container w-full max-w-[500px] px-3.5 pt-2.5 pb-2 transition-opacity duration-200 ease-[var(--ease-snappy)] @sm:px-4 ${
+          visible ? "opacity-100" : "opacity-0"
         }`}
       >
         {/* Top row: Volume | Transport | Utility */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 @sm:gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 @sm:gap-3">
           {/* Volume */}
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             <button
               type="button"
               onClick={handleMute}
               aria-label={muted ? "Unmute" : "Mute"}
-              className="flex size-7 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
+              className={`${CHROME_BTN} size-7`}
             >
               <SpeakerGlyph muted={muted} volume={volume} />
             </button>
 
-            <div
-              ref={volTrackRef}
-              onPointerDown={handleVolPointerDown}
-              onPointerMove={handleVolPointerMove}
-              onPointerUp={handleVolPointerUp}
-              role="slider"
-              tabIndex={0}
+            <input
+              type="range"
               aria-label="Volume"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(volRatio * 100)}
-              className="group relative flex h-6 w-full min-w-[44px] max-w-[104px] cursor-pointer items-center touch-none"
-            >
-              <div className="relative h-[5px] w-full overflow-hidden rounded-full bg-track transition-[height] duration-150 ease-out group-hover:h-[6px]">
-                <div
-                  className="h-full rounded-full bg-track-fill"
-                  style={{ width: `${volRatio * 100}%` }}
-                />
-              </div>
-              <div
-                className={`pointer-events-none absolute top-1/2 h-[12px] w-[19px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-playhead shadow-[0_1px_4px_rgba(0,0,0,0.45),0_0_0_0.5px_rgba(255,255,255,0.2)] transition-transform duration-150 ease-out ${
-                  draggingVol ? "scale-110" : "group-hover:scale-105"
-                }`}
-                style={{ left: `${volRatio * 100}%` }}
-              />
-            </div>
+              min={0}
+              max={100}
+              step={1}
+              value={volValue}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setLocalVolume(next);
+                void setVolume(next).catch(() => {});
+              }}
+              className="rc-range h-5 w-full min-w-[44px] max-w-[84px] cursor-pointer"
+              style={{ "--rc-range-progress": `${volValue}%` } as CSSProperties}
+            />
           </div>
 
           {/* Center transport */}
-          <div className="flex items-center gap-3 @sm:gap-6">
+          <div className="flex items-center gap-2 @sm:gap-4">
             <button
               type="button"
               onClick={() => handleJump(-10)}
               aria-label="Rewind 10 seconds"
-              className="flex size-9 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
+              className={`${CHROME_BTN} size-8`}
             >
               <RewindGlyph />
             </button>
@@ -307,7 +269,7 @@ export function Osc() {
               type="button"
               onClick={handleTogglePlay}
               aria-label={paused ? "Play" : "Pause"}
-              className="flex size-10 items-center justify-center rounded-xl text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
+              className={`${CHROME_BTN} size-9 rounded-lg`}
             >
               <PlayPauseGlyph paused={paused} />
             </button>
@@ -315,14 +277,14 @@ export function Osc() {
               type="button"
               onClick={() => handleJump(10)}
               aria-label="Forward 10 seconds"
-              className="flex size-9 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
+              className={`${CHROME_BTN} size-8`}
             >
               <ForwardGlyph />
             </button>
           </div>
 
           {/* Right utilities */}
-          <div className="flex min-w-0 items-center justify-end gap-0.5 @sm:gap-1.5">
+          <div className="flex min-w-0 items-center justify-end gap-0.5">
             <button
               type="button"
               onClick={() => {
@@ -332,10 +294,10 @@ export function Osc() {
               }}
               aria-label={`Aspect ratio: ${aspectRatioLabel(aspectRatio)}`}
               title="Cycle aspect ratio (A)"
-              className={`flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-[11px] font-medium tabular-nums tracking-[0.01em] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.15] hover:text-control-hover active:scale-95 ${
+              className={`inline-flex h-6 shrink-0 items-center justify-center rounded-full px-2 text-[11px] font-medium tabular-nums whitespace-nowrap transition-[color,background-color,transform] duration-150 ease-[var(--ease-snappy)] hover:bg-fill-strong hover:text-control-hover active:scale-95 ${
                 aspectRatio !== "auto"
-                  ? "bg-white/[0.18] text-control-hover"
-                  : "bg-white/[0.07] text-control"
+                  ? "bg-fill-strong text-control-hover"
+                  : "bg-fill-subtle text-control"
               }`}
             >
               {aspectRatioLabel(aspectRatio)}
@@ -344,32 +306,32 @@ export function Osc() {
               type="button"
               onClick={() => showHud("Picture in Picture", "Coming in M3")}
               aria-label="Picture in Picture"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
+              className={`${CHROME_BTN} h-7 w-[28px]`}
             >
-              <PictureInPicture2 className="size-[18px]" strokeWidth={1.8} />
+              <PictureInPicture2 className="size-[16px]" strokeWidth={1.8} />
             </button>
             <button
               type="button"
               onClick={() => showHud("Tracks", "Audio & subtitles in M3")}
               aria-label="Tracks and subtitles"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
+              className={`${CHROME_BTN} h-7 w-[28px]`}
             >
-              <ListVideo className="size-[18px]" strokeWidth={1.8} />
+              <ListVideo className="size-[16px]" strokeWidth={1.8} />
             </button>
             <button
               type="button"
               onClick={() => showHud("Settings", "Coming in M3")}
               aria-label="Settings"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-control transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-control-hover active:scale-90"
+              className={`${CHROME_BTN} h-7 w-[28px]`}
             >
-              <Settings className="size-[18px]" strokeWidth={1.8} />
+              <Settings className="size-[16px]" strokeWidth={1.8} />
             </button>
           </div>
         </div>
 
         {/* Bottom row: Elapsed | Seek bar | Total */}
-        <div className="mt-2.5 flex items-center gap-3">
-          <span className="min-w-[40px] text-right text-[12px] font-medium tabular-nums text-fg-muted">
+        <div className="mt-1.5 flex items-center gap-2.5">
+          <span className="min-w-[36px] text-right text-[11px] font-medium tabular-nums text-fg-muted">
             {formatTimePadded(displayTime)}
           </span>
 
@@ -385,18 +347,18 @@ export function Osc() {
             aria-valuemin={0}
             aria-valuemax={Math.round(duration)}
             aria-valuenow={Math.round(displayTime)}
-            className="group relative flex h-6 flex-1 cursor-pointer items-center touch-none"
+            className="group relative flex h-5 flex-1 cursor-pointer items-center touch-none"
           >
             {hoverTime !== null ? (
               <div
-                className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-glass-border bg-black/80 px-2 py-0.5 text-[11px] font-medium tabular-nums text-fg shadow-md"
+                className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-black/80 px-2 py-0.5 text-[11px] font-medium tabular-nums text-fg shadow-md"
                 style={{ left: `${hoverX}px` }}
               >
                 {formatTimePadded(hoverTime)}
               </div>
             ) : null}
 
-            <div className="relative h-[5px] w-full overflow-hidden rounded-full bg-track transition-[height] duration-150 ease-out group-hover:h-[7px]">
+            <div className="relative h-[4px] w-full overflow-hidden rounded-full bg-track transition-[height] duration-150 ease-[var(--ease-snappy)] group-hover:h-[6px]">
               {hoverTime !== null ? (
                 <div
                   className="absolute inset-y-0 left-0 rounded-full bg-white/15"
@@ -410,10 +372,10 @@ export function Osc() {
             </div>
 
             <div
-              className={`pointer-events-none absolute top-1/2 h-[17px] w-[3.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-playhead transition-transform duration-150 ease-out ${
+              className={`pointer-events-none absolute top-1/2 h-[14px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-knob transition-transform duration-150 ease-[var(--ease-snappy)] ${
                 scrubbing
-                  ? "scale-y-115 scale-x-110 shadow-[0_0_8px_rgba(255,255,255,0.4),0_1px_4px_rgba(0,0,0,0.55)]"
-                  : "shadow-[0_1px_4px_rgba(0,0,0,0.55)] group-hover:scale-y-110"
+                  ? "scale-y-115 scale-x-110 shadow-[0_0_8px_rgba(255,255,255,0.4),0_1px_3px_rgba(0,0,0,0.55)]"
+                  : "shadow-[0_1px_3px_rgba(0,0,0,0.55)] group-hover:scale-y-110"
               }`}
               style={{ left: `${progress * 100}%` }}
             />
@@ -422,7 +384,7 @@ export function Osc() {
           <button
             type="button"
             onClick={toggleShowRemaining}
-            className="min-w-[40px] text-left text-[12px] font-medium tabular-nums text-fg-muted transition-colors hover:text-fg"
+            className="min-w-[36px] text-left text-[11px] font-medium tabular-nums text-fg-muted transition-colors hover:text-fg"
           >
             {rightTimeText}
           </button>

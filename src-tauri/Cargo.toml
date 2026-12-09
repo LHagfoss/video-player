@@ -1,6 +1,6 @@
 [package]
 name = "video-player"
-version = "0.1.5"
+version = "0.1.6"
 description = "VidP — a clean, native-feeling video player built on libmpv and Tauri"
 edition = "2024"
 publish = false

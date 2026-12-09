@@ -16,6 +16,7 @@ function flush() {
   scheduledRaf = 0;
   const rects: GlassRect[] = [];
 
+  const viewportH = window.innerHeight;
   for (const entry of entries.values()) {
     const domRect = entry.el.getBoundingClientRect();
     const computedOpacity = Number.parseFloat(getComputedStyle(entry.el).opacity);
@@ -30,6 +31,7 @@ function flush() {
         height: Math.round(domRect.height * 10) / 10,
         radius: entry.radius,
         opacity: Math.round(opacity * 1000) / 1000,
+        viewport_h: Math.round(viewportH * 10) / 10,
       });
     }
   }

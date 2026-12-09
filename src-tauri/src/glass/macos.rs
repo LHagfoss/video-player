@@ -79,7 +79,9 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
                 return;
             };
 
-            let container_h = state.container.bounds().size.height;
+            let container_bounds = state.container.bounds();
+            let container_w = container_bounds.size.width;
+            let container_h = container_bounds.size.height;
             let active_ids: HashSet<&str> = rects.iter().map(|r| r.id.as_str()).collect();
 
             CATransaction::begin();
@@ -130,10 +132,23 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
                     continue;
                 }
 
-                // Flip CSS top-left origin to AppKit bottom-left origin.
-                let ns_y = container_h - rect.y - rect.height;
+                // Compute native frame anchored to the live container size so async WKWebView
+                // layout updates never fight NSAutoresizingMask during window resize.
+                let (ns_x, ns_y) = match rect.id.as_str() {
+                    "osc" => {
+                        let ref_h = if rect.viewport_h > 0.5 {
+                            rect.viewport_h
+                        } else {
+                            container_h
+                        };
+                        let bottom_inset = (ref_h - rect.y - rect.height).max(0.0);
+                        let centered_x = ((container_w - rect.width) * 0.5).max(0.0);
+                        (centered_x, bottom_inset)
+                    }
+                    _ => (rect.x, container_h - rect.y - rect.height),
+                };
                 view.setFrame(NSRect::new(
-                    NSPoint::new(rect.x, ns_y),
+                    NSPoint::new(ns_x, ns_y),
                     NSSize::new(rect.width, rect.height),
                 ));
                 view.setAlphaValue(rect.opacity.clamp(0.0, 1.0));
