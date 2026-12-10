@@ -268,18 +268,49 @@ impl Player {
     }
 
     pub fn toggle_pause(&self) -> Result<bool, String> {
-        let next = !self.state.lock().unwrap().paused;
+        let mut paused: c_int = 0;
+        let err = unsafe {
+            ffi::mpv_get_property(
+                self.handle.0,
+                c"pause".as_ptr(),
+                ffi::MPV_FORMAT_FLAG,
+                (&raw mut paused).cast::<c_void>(),
+            )
+        };
+        check_err(err, "get pause")?;
+        let next = paused == 0;
         self.set_pause(next)?;
         Ok(next)
     }
 
     pub fn set_pause(&self, paused: bool) -> Result<(), String> {
+        if !paused {
+            let mut eof: c_int = 0;
+            let err = unsafe {
+                ffi::mpv_get_property(
+                    self.handle.0,
+                    c"eof-reached".as_ptr(),
+                    ffi::MPV_FORMAT_FLAG,
+                    (&raw mut eof).cast::<c_void>(),
+                )
+            };
+            if err >= 0 && eof != 0 {
+                // Queue the seek in mpv before unpausing the kept-open file.
+                let args = [
+                    c"seek".as_ptr(),
+                    c"0".as_ptr(),
+                    c"absolute+exact".as_ptr(),
+                    ptr::null(),
+                ];
+                let err = unsafe { ffi::mpv_command(self.handle.0, args.as_ptr()) };
+                check_err(err, "seek to start")?;
+            }
+        }
         let mut flag: c_int = i32::from(paused);
-        let name = CString::new("pause").unwrap();
         let err = unsafe {
             ffi::mpv_set_property(
                 self.handle.0,
-                name.as_ptr(),
+                c"pause".as_ptr(),
                 ffi::MPV_FORMAT_FLAG,
                 (&raw mut flag).cast::<c_void>(),
             )
