@@ -175,6 +175,8 @@ pub fn run() {
         if let tauri::RunEvent::Ready = event {
             if let Some(window) = app_handle.get_webview_window("main") {
                 let _ = window.show();
+                let _ = window.set_focus();
+                video::request_redraw(&window);
             }
             if let Some(state) = app_handle.try_state::<AppState>() {
                 state.timing.mark_window_shown();
@@ -194,6 +196,7 @@ pub fn run() {
                             video::set_chrome_visible(&window, false);
                             let _ = window.show();
                             let _ = window.set_focus();
+                            video::request_redraw(&window);
                         }
                     } else if let Ok(mut slot) = pending_open.lock() {
                         *slot = Some(path);

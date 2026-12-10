@@ -13,6 +13,7 @@ use objc2_app_kit::{
 use objc2_core_foundation::CFTimeInterval;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::{CALayer, CAOpenGLLayer, CATransaction};
+use std::cell::Cell;
 use std::ffi::{CString, c_char, c_int, c_uint, c_void};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -62,6 +63,10 @@ unsafe extern "C" {
         context: *mut c_void,
         work: unsafe extern "C" fn(*mut c_void),
     );
+}
+
+thread_local! {
+    static VIDEO_LAYER: Cell<usize> = const { Cell::new(0) };
 }
 
 fn gl_framework_handle() -> *mut c_void {
@@ -210,6 +215,7 @@ define_class!(
                         params.as_mut_ptr(),
                     )
                 };
+                let mut created = false;
                 if rc_err < 0 || render_ctx.is_null() {
                     eprintln!("[video] mpv_render_context_create failed: {rc_err}");
                 } else {
@@ -222,9 +228,13 @@ define_class!(
                             raw_state,
                         );
                     }
+                    created = true;
                 }
                 unsafe {
                     CGLSetCurrentContext(ptr::null_mut());
+                }
+                if created {
+                    state.player.mark_render_ready();
                 }
             }
 
@@ -234,7 +244,15 @@ define_class!(
         #[unsafe(method(releaseCGLContext:))]
         fn release_context(&self, ctx: CGLContextObj) {
             if let Some(state) = self.ivars().state.get() {
-                state.layer_ptr.store(0, Ordering::Release);
+                let prev_layer = state.layer_ptr.swap(0, Ordering::AcqRel);
+                if prev_layer != 0 {
+                    VIDEO_LAYER.with(|slot| {
+                        if slot.get() == prev_layer {
+                            slot.set(0);
+                        }
+                    });
+                }
+                state.player.mark_render_unready();
                 let rc_ptr = {
                     let mut guard = state.render_ctx.lock().unwrap();
                     let ptr = *guard;
@@ -380,84 +398,107 @@ pub fn attach_video_surface(
         first_frame_marked: AtomicBool::new(false),
     });
 
-    window
-        .run_on_main_thread(move || {
-            let mtm = MainThreadMarker::new().expect("must run on main thread");
-            let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
+    let attach = move |mtm: MainThreadMarker| {
+        let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
 
-            // Force dark Aqua appearance so native traffic lights and NSVisualEffectView
-            // always use the dark frosted glass palette.
-            if let Some(dark) = unsafe { NSAppearance::appearanceNamed(NSAppearanceNameDarkAqua) } {
-                ns_window.setAppearance(Some(&dark));
-            }
-            ns_window.setBackgroundColor(Some(&NSColor::blackColor()));
-            ns_window.setOpaque(true);
+        // Force dark Aqua appearance so native traffic lights and NSVisualEffectView
+        // always use the dark frosted glass palette.
+        if let Some(dark) = unsafe { NSAppearance::appearanceNamed(NSAppearanceNameDarkAqua) } {
+            ns_window.setAppearance(Some(&dark));
+        }
+        ns_window.setBackgroundColor(Some(&NSColor::blackColor()));
+        ns_window.setOpaque(true);
 
-            let Some(content_view) = ns_window.contentView() else {
-                eprintln!("[video] NSWindow has no contentView");
-                return;
-            };
+        let Some(content_view) = ns_window.contentView() else {
+            eprintln!("[video] NSWindow has no contentView");
+            return;
+        };
 
-            let bounds = content_view.bounds();
-            let scale = ns_window.backingScaleFactor();
+        let bounds = content_view.bounds();
+        let scale = ns_window.backingScaleFactor();
 
-            let layer = MpvOpenGLLayer::new_with_state(Arc::clone(&state));
-            layer.setAsynchronous(false);
-            layer.setContentsScale(scale);
-            layer.setNeedsDisplayOnBoundsChange(true);
-            layer.setFrame(bounds);
+        let layer = MpvOpenGLLayer::new_with_state(Arc::clone(&state));
+        layer.setAsynchronous(false);
+        layer.setContentsScale(scale);
+        layer.setNeedsDisplayOnBoundsChange(true);
+        layer.setFrame(bounds);
 
-            let layer_raw: *const MpvOpenGLLayer = Retained::as_ptr(&layer);
-            state.layer_ptr.store(layer_raw as usize, Ordering::Release);
+        let layer_raw: *const MpvOpenGLLayer = Retained::as_ptr(&layer);
+        state.layer_ptr.store(layer_raw as usize, Ordering::Release);
+        VIDEO_LAYER.with(|slot| slot.set(layer_raw as usize));
 
-            let video_view = NSView::initWithFrame(
-                mtm.alloc::<NSView>(),
-                NSRect::new(
-                    NSPoint::new(0.0, 0.0),
-                    NSSize::new(bounds.size.width, bounds.size.height),
-                ),
+        let video_view = NSView::initWithFrame(
+            mtm.alloc::<NSView>(),
+            NSRect::new(
+                NSPoint::new(0.0, 0.0),
+                NSSize::new(bounds.size.width, bounds.size.height),
+            ),
+        );
+        video_view.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        // Layer-hosting NSView: setLayer BEFORE setWantsLayer(true).
+        video_view.setLayer(Some(&layer));
+        video_view.setWantsLayer(true);
+
+        // Insert below the first existing subview (the WKWebView).
+        let subviews = content_view.subviews();
+        if let Some(first_subview) = subviews.firstObject() {
+            content_view.addSubview_positioned_relativeTo(
+                &video_view,
+                NSWindowOrderingMode::Below,
+                Some(&first_subview),
             );
-            video_view.setAutoresizingMask(
-                NSAutoresizingMaskOptions::ViewWidthSizable
-                    | NSAutoresizingMaskOptions::ViewHeightSizable,
-            );
-            // Layer-hosting NSView: setLayer BEFORE setWantsLayer(true).
-            video_view.setLayer(Some(&layer));
-            video_view.setWantsLayer(true);
+        } else {
+            content_view.addSubview(&video_view);
+        }
 
-            // Insert below the first existing subview (the WKWebView).
-            let subviews = content_view.subviews();
-            if let Some(first_subview) = subviews.firstObject() {
-                content_view.addSubview_positioned_relativeTo(
-                    &video_view,
-                    NSWindowOrderingMode::Below,
-                    Some(&first_subview),
-                );
-            } else {
-                content_view.addSubview(&video_view);
+        // Ensure WKWebView is transparent so our native video + glass show through.
+        for subview in subviews.iter() {
+            if let Some(sub_layer) = subview.layer() {
+                sub_layer.setOpaque(false);
+                sub_layer.setBackgroundColor(None);
             }
-
-            // Ensure WKWebView is transparent so our native video + glass show through.
-            for subview in subviews.iter() {
-                if let Some(sub_layer) = subview.layer() {
-                    sub_layer.setOpaque(false);
-                    sub_layer.setBackgroundColor(None);
-                }
-                let obj: &AnyObject = &subview;
-                let responds: bool = unsafe {
-                    msg_send![obj, respondsToSelector: objc2::sel!(_setDrawsBackground:)]
-                };
-                if responds {
-                    let _: () = unsafe { msg_send![obj, _setDrawsBackground: false] };
-                }
+            let obj: &AnyObject = &subview;
+            let responds: bool =
+                unsafe { msg_send![obj, respondsToSelector: objc2::sel!(_setDrawsBackground:)] };
+            if responds {
+                let _: () = unsafe { msg_send![obj, _setDrawsBackground: false] };
             }
+        }
 
-            // Trigger an initial draw so CGL context + mpv_render_context initialize immediately.
-            layer.setNeedsDisplay();
-        })
-        .map_err(|e| format!("run_on_main_thread failed: {e}"))?;
+        // Trigger an initial draw so CGL context + mpv_render_context initialize immediately.
+        layer.setNeedsDisplay();
+    };
+
+    if let Some(mtm) = MainThreadMarker::new() {
+        attach(mtm);
+    } else {
+        window
+            .run_on_main_thread(move || {
+                let mtm = MainThreadMarker::new().expect("must run on main thread");
+                attach(mtm);
+            })
+            .map_err(|e| format!("run_on_main_thread failed: {e}"))?;
+    }
 
     Ok(())
+}
+
+pub fn request_redraw(window: &WebviewWindow) {
+    let redraw = || {
+        let ptr = VIDEO_LAYER.with(Cell::get);
+        if ptr != 0 {
+            let layer = unsafe { &*(ptr as *const CALayer) };
+            layer.setNeedsDisplay();
+        }
+    };
+    if MainThreadMarker::new().is_some() {
+        redraw();
+    } else {
+        let _ = window.run_on_main_thread(redraw);
+    }
 }
 
 pub fn set_chrome_visible(window: &WebviewWindow, visible: bool) {
