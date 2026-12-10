@@ -1,5 +1,13 @@
 import { ListVideo, PictureInPicture2, Settings } from "lucide-react";
-import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  lazy,
+  type PointerEvent,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   seekAbsolute,
   seekRelative,
@@ -13,6 +21,9 @@ import { formatTimePadded } from "../lib/time";
 import { usePlayerStore } from "../state/player";
 import { aspectRatioLabel, useUiStore } from "../state/ui";
 import { Glass } from "./Glass";
+
+const loadTracksMenu = () => import("./TracksMenu");
+const TracksMenu = lazy(loadTracksMenu);
 
 const CHROME_BTN =
   "inline-flex shrink-0 items-center justify-center rounded-md text-control transition-[color,background-color,transform] duration-150 ease-[var(--ease-snappy)] hover:bg-fill hover:text-control-hover active:bg-fill-strong active:scale-95";
@@ -112,6 +123,24 @@ export default function Osc() {
   const setHovering = useUiStore((s) => s.setHoveringChrome);
   const showHud = useUiStore((s) => s.showHud);
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen);
+
+  const tracksOpen = useUiStore((s) => s.tracksOpen);
+  const setTracksOpen = useUiStore((s) => s.setTracksOpen);
+  const tracksButton = (
+    <button
+      type="button"
+      aria-label="Audio and subtitles"
+      data-tracks=""
+      className={`${CHROME_BTN} h-7 w-[28px] ${tracksOpen ? "bg-fill-strong text-control-hover" : ""}`}
+      // Radix takes over once the menu is loaded; until then, load and open it.
+      {...(tracksOpen === null && {
+        onPointerEnter: () => void loadTracksMenu().catch(() => {}),
+        onClick: () => setTracksOpen(true),
+      })}
+    >
+      <ListVideo className="size-[16px]" strokeWidth={1.8} />
+    </button>
+  );
 
   const seekTrackRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -368,14 +397,13 @@ export default function Osc() {
             >
               <PictureInPicture2 className="size-[16px]" strokeWidth={1.8} />
             </button>
-            <button
-              type="button"
-              onClick={() => showHud("Tracks", "Coming soon")}
-              aria-label="Tracks and subtitles"
-              className={`${CHROME_BTN} h-7 w-[28px]`}
-            >
-              <ListVideo className="size-[16px]" strokeWidth={1.8} />
-            </button>
+            {tracksOpen === null ? (
+              tracksButton
+            ) : (
+              <Suspense fallback={tracksButton}>
+                <TracksMenu>{tracksButton}</TracksMenu>
+              </Suspense>
+            )}
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}

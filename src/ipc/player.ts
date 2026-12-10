@@ -1,6 +1,21 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+export type TrackKind = "audio" | "sub";
+
+/** Mirrors `Track` in `src-tauri/src/player/tracks.rs`. */
+export interface Track {
+  kind: TrackKind;
+  id: number;
+  title: string | null;
+  lang: string | null;
+  codec: string | null;
+  channels: number | null;
+  selected: boolean;
+  forced: boolean;
+  external: boolean;
+}
+
 export interface PlayerSnapshot {
   path: string | null;
   filename: string | null;
@@ -13,6 +28,9 @@ export interface PlayerSnapshot {
   video_width: number;
   video_height: number;
   has_file: boolean;
+  tracks: Track[];
+  sub_delay: number;
+  error: string | null;
 }
 
 export type PlayerEvent =
@@ -24,6 +42,8 @@ export type PlayerEvent =
   | { type: "eof"; value: boolean }
   | { type: "file_loaded"; path: string | null; filename: string | null }
   | { type: "video_size"; width: number; height: number }
+  | { type: "tracks"; value: Track[] }
+  | { type: "sub_delay"; value: number }
   | { type: "ended" };
 
 export interface GlassRect {
@@ -34,6 +54,7 @@ export interface GlassRect {
   height: number;
   radius: number;
   opacity: number;
+  viewport_w: number;
   viewport_h: number;
 }
 
@@ -85,6 +106,11 @@ export function toggleMute(): Promise<boolean> {
   return invoke<boolean>("player_toggle_mute");
 }
 
+/** Picks a track, or turns that kind off with `null`. */
+export function setTrack(kind: TrackKind, id: number | null): Promise<void> {
+  return invoke("player_set_track", { kind, id });
+}
+
 export function setGlassRects(rects: GlassRect[]): Promise<void> {
   return invoke("set_glass_rects", { rects });
 }
@@ -115,6 +141,13 @@ export function notifyUiReady(): Promise<StartupTimings> {
 
 export function listenPlayerEvents(handler: (event: PlayerEvent) => void): Promise<UnlistenFn> {
   return listen<PlayerEvent>("player:event", (ev) => handler(ev.payload));
+}
+
+/** A short message from Rust, such as subtitles that were added by a drop. */
+export function listenNotices(
+  handler: (notice: { title: string; detail: string }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ title: string; detail: string }>("ui:notice", (ev) => handler(ev.payload));
 }
 
 /** `true` while a file is dragged over the window, `false` when it leaves or drops. */

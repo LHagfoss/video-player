@@ -1,7 +1,7 @@
 use crate::default_player;
 use crate::glass::{self, GlassRect};
 use crate::open_panel;
-use crate::player::{Player, PlayerSnapshot};
+use crate::player::{Player, PlayerSnapshot, TrackKind};
 use crate::settings::{Settings, SettingsStore};
 use crate::timing::{StartupTimings, TimingRecorder};
 use crate::video;
@@ -176,6 +176,16 @@ pub fn settings_set(
 #[tauri::command]
 pub fn player_set_sub_delay(seconds: f64, state: State<'_, AppState>) -> Result<(), String> {
     state.player.set_sub_delay(seconds)
+}
+
+/// Picks an audio or subtitle track; no `id` turns that kind off.
+#[tauri::command(async)]
+pub fn player_set_track(
+    kind: TrackKind,
+    id: Option<i64>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    state.player.set_track(kind, id)
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
+  listenNotices,
   seekRelative,
   setAspectRatio,
   setChromeVisible as setNativeChromeVisible,
@@ -30,6 +31,9 @@ export function App() {
   const showHud = useUiStore((s) => s.showHud);
 
   const settingsOpen = useUiStore((s) => s.settingsOpen);
+  const panelOpen = useUiStore((s) =>
+    s.settingsOpen === null && s.tracksOpen === null ? null : !!(s.settingsOpen || s.tracksOpen),
+  );
 
   const [pointerInside, setPointerInside] = useState(false);
 
@@ -80,8 +84,8 @@ export function App() {
   const scheduleIdleHide = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     idleTimerRef.current = setTimeout(() => {
-      const { hoveringChrome, settingsOpen } = useUiStore.getState();
-      if (!hoveringChrome && !settingsOpen && usePlayerStore.getState().hasFile) {
+      const { hoveringChrome, settingsOpen, tracksOpen } = useUiStore.getState();
+      if (!hoveringChrome && !settingsOpen && !tracksOpen && usePlayerStore.getState().hasFile) {
         useUiStore.getState().setChromeVisible(false);
       }
     }, IDLE_HIDE_MS);
@@ -95,10 +99,20 @@ export function App() {
     scheduleIdleHide();
   }, [scheduleIdleHide, setChromeVisible]);
 
-  // Controls stay up while settings are open and go back to idling after.
+  // Controls stay up while a panel is open and go back to idling after.
   useEffect(() => {
-    if (settingsOpen !== null) revealChrome();
-  }, [settingsOpen, revealChrome]);
+    if (panelOpen !== null) revealChrome();
+  }, [panelOpen, revealChrome]);
+
+  // Messages from Rust; without a video there is no HUD, so the welcome screen shows them.
+  useEffect(() => {
+    const unlisten = listenNotices(({ title, detail }) => {
+      if (usePlayerStore.getState().hasFile) showHud(title, detail);
+      else useUiStore.setState({ openError: title });
+    });
+    unlisten.catch(() => {});
+    return () => void unlisten.then((fn) => fn()).catch(() => {});
+  }, [showHud]);
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -255,7 +269,7 @@ export function App() {
       onPointerLeave={() => {
         setPointerInside(false);
         if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-        if (!settingsOpen) setChromeVisible(false);
+        if (!panelOpen) setChromeVisible(false);
       }}
       onMouseDown={handleSurfaceMouseDown}
       onDoubleClick={(e) => {

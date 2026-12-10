@@ -1,29 +1,26 @@
 mod cli;
 mod commands;
+mod control;
 mod default_player;
+mod doctor;
 mod glass;
+mod open;
 mod open_panel;
 mod player;
 mod settings;
 mod timing;
 mod video;
+mod window_shot;
 
 use cli::CliAction;
 use commands::AppState;
+use control::{client, server};
 use player::Player;
-use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{DragDropEvent, Emitter, Manager, WindowEvent};
 use timing::TimingRecorder;
-
-#[derive(Serialize)]
-struct DoctorInfo {
-    mpv_api_version: String,
-    os: &'static str,
-    arch: &'static str,
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -31,9 +28,9 @@ pub fn run() {
 
     let action = match cli::parse_args() {
         Ok(a) => a,
-        Err(msg) => {
-            eprintln!("error: {msg}");
-            std::process::exit(1);
+        Err(e) => {
+            e.print(std::env::args().any(|a| a == "--json"));
+            std::process::exit(e.code);
         }
     };
 
@@ -43,24 +40,29 @@ pub fn run() {
             return;
         }
         CliAction::Doctor { json } => {
-            let (maj, min) = Player::api_version();
-            let info = DoctorInfo {
-                mpv_api_version: format!("{maj}.{min}"),
-                os: std::env::consts::OS,
-                arch: std::env::consts::ARCH,
-            };
-            if json {
-                println!("{}", serde_json::to_string(&info).unwrap());
-            } else {
-                println!(
-                    "libmpv API: {}\nplatform: {}/{}",
-                    info.mpv_api_version, info.os, info.arch
-                );
-            }
+            doctor::run(json);
             return;
         }
+        CliAction::Ctl { request, json } => {
+            std::process::exit(client::run_ctl(&request, json));
+        }
         CliAction::Bench { file, json } => (Some(file), true, json),
-        CliAction::Run { file } => (file, false, false),
+        CliAction::Run { file } => {
+            // One player at a time: hand the file to the one already open. A
+            // second copy started by macOS itself (parent 1) has no arguments;
+            // its file arrives later, as an event.
+            if file.is_some() || std::os::unix::process::parent_id() != 1 {
+                match client::forward_open(file.clone()) {
+                    Ok(true) => return,
+                    Ok(false) => {}
+                    Err(e) => {
+                        e.print(false);
+                        std::process::exit(e.code);
+                    }
+                }
+            }
+            (file, false, false)
+        }
     };
 
     let timing = Arc::new(TimingRecorder::new(process_start, bench_mode, bench_json));
@@ -114,8 +116,17 @@ pub fn run() {
                 timing: Arc::clone(&timing),
             });
 
+            // Let `vidp ctl` and later `vidp <file>` runs reach this one.
+            if !bench_mode {
+                match server::start(app.handle().clone()) {
+                    Ok(socket) => {
+                        app.manage(socket);
+                    }
+                    Err(e) => eprintln!("[control] no control socket: {e}"),
+                }
+            }
+
             // Handle file drag-and-drop onto the window.
-            let drop_player = Arc::clone(&player);
             let drop_handle = app.handle().clone();
             window.on_window_event(move |event| {
                 let WindowEvent::DragDrop(drag) = event else {
@@ -128,8 +139,7 @@ pub fn run() {
                 );
                 let _ = drop_handle.emit(commands::DRAG_EVENT_NAME, hovering);
                 if let DragDropEvent::Drop { paths, .. } = drag
-                    && let Some(first) = paths.first()
-                    && let Err(e) = drop_player.load_file(first)
+                    && let Err(e) = open::open_paths(&drop_handle, paths.clone())
                 {
                     eprintln!("[player] failed to load dropped file: {e}");
                 }
@@ -182,6 +192,7 @@ pub fn run() {
             commands::settings_get,
             commands::settings_set,
             commands::player_set_sub_delay,
+            commands::player_set_track,
             commands::is_default_player,
             commands::make_default_player,
             commands::ui_ready,
@@ -204,28 +215,28 @@ pub fn run() {
         let _ = &pending_open;
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { ref urls } = event {
-            for url in urls {
-                if let Ok(path) = url.to_file_path() {
-                    if let Some(state) = app_handle.try_state::<AppState>() {
-                        if let Err(e) = state.player.load_file(&path) {
-                            eprintln!("[open] failed to load {}: {e}", path.display());
-                        }
-                        if let Some(window) = app_handle.get_webview_window("main") {
-                            video::set_chrome_visible(&window, false);
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                            video::request_redraw(&window);
-                        }
-                    } else if let Ok(mut slot) = pending_open.lock() {
-                        *slot = Some(path);
-                    }
-                    break;
+            let paths: Vec<PathBuf> = urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
+            if paths.is_empty() {
+                return;
+            }
+            if app_handle.try_state::<AppState>().is_some() {
+                if let Err(e) = open::open_paths(app_handle, paths) {
+                    eprintln!("[open] {e}");
                 }
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    video::set_chrome_visible(&window, false);
+                }
+                open::show_window(app_handle);
+            } else if let Ok(mut slot) = pending_open.lock() {
+                *slot = paths.into_iter().next();
             }
         }
         if let tauri::RunEvent::Exit = event
             && let Some(state) = app_handle.try_state::<AppState>()
         {
+            if let Some(socket) = app_handle.try_state::<server::ControlSocket>() {
+                socket.stop();
+            }
             state.player.shutdown();
         }
     });

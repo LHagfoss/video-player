@@ -1,17 +1,15 @@
-import { Minus, Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { isDefaultPlayer, makeDefaultPlayer, setSubDelay } from "../ipc/settings";
 import { usePlayerStore } from "../state/player";
 import { useSettingsStore } from "../state/settings";
 import { useUiStore } from "../state/ui";
 import { Glass } from "./Glass";
+import { EASE, STEP_BTN, Stepper, type StepperProps, signedSeconds } from "./Stepper";
 
-const EASE = "transition duration-150 ease-[var(--ease-snappy)]";
-const STEP_BTN = `grid size-6 place-items-center rounded-full text-control ${EASE} hover:bg-fill-strong hover:text-control-hover active:scale-90 disabled:pointer-events-none disabled:opacity-30`;
 const SEEK_STEPS = [5, 10, 15, 30];
 
 const percent = (v: number) => `${Math.round(v * 100)}%`;
-const signedSeconds = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}s`;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -51,44 +49,10 @@ function SwitchRow(props: { label: string; on: boolean; onChange: (on: boolean) 
   );
 }
 
-function StepperRow(props: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  format: (value: number) => string;
-  onChange: (value: number) => void;
-}) {
-  const { label, value, min, max, step, format, onChange } = props;
-  const move = (delta: number) => {
-    // Round away float drift (0.1 + 0.2) before it reaches the file.
-    const next = Math.round((value + delta) * 100) / 100;
-    onChange(Math.min(max, Math.max(min, next)));
-  };
+function StepperRow(props: StepperProps) {
   return (
-    <Row label={label}>
-      <div className="flex items-center rounded-full bg-fill-subtle p-0.5">
-        <button
-          type="button"
-          aria-label={`${label}: less`}
-          disabled={value <= min}
-          onClick={() => move(-step)}
-          className={STEP_BTN}
-        >
-          <Minus className="size-3" strokeWidth={2.2} />
-        </button>
-        <output className="w-12 text-center text-[12px] tabular-nums">{format(value)}</output>
-        <button
-          type="button"
-          aria-label={`${label}: more`}
-          disabled={value >= max}
-          onClick={() => move(step)}
-          className={STEP_BTN}
-        >
-          <Plus className="size-3" strokeWidth={2.2} />
-        </button>
-      </div>
+    <Row label={props.label}>
+      <Stepper {...props} />
     </Row>
   );
 }

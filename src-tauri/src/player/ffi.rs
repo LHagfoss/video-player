@@ -28,6 +28,8 @@ pub const MPV_EVENT_SEEK: c_int = 20;
 pub const MPV_EVENT_PLAYBACK_RESTART: c_int = 21;
 pub const MPV_EVENT_PROPERTY_CHANGE: c_int = 22;
 
+pub const MPV_END_FILE_REASON_ERROR: c_int = 4;
+
 pub const MPV_RENDER_PARAM_INVALID: c_int = 0;
 pub const MPV_RENDER_PARAM_API_TYPE: c_int = 1;
 pub const MPV_RENDER_PARAM_OPENGL_INIT_PARAMS: c_int = 2;
@@ -49,6 +51,13 @@ pub struct mpv_event_property {
     pub name: *const c_char,
     pub format: c_int,
     pub data: *mut c_void,
+}
+
+/// Only the leading fields; mpv owns the struct and may grow it.
+#[repr(C)]
+pub struct mpv_event_end_file {
+    pub reason: c_int,
+    pub error: c_int,
 }
 
 #[repr(C)]
