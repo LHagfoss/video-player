@@ -23,6 +23,17 @@ pub fn attach_video_surface(
     }
 }
 
+pub fn request_redraw(window: &WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        macos::request_redraw(window);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window;
+    }
+}
+
 pub fn set_chrome_visible(window: &WebviewWindow, visible: bool) {
     #[cfg(target_os = "macos")]
     {

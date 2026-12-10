@@ -3,7 +3,7 @@ pub mod ffi;
 use crate::timing::TimingRecorder;
 use serde::Serialize;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -82,11 +82,56 @@ struct MpvHandlePtr(*mut ffi::mpv_handle);
 unsafe impl Send for MpvHandlePtr {}
 unsafe impl Sync for MpvHandlePtr {}
 
+/// Buffers `load_file` requests until the native `mpv_render_context` is created.
+/// Per libmpv's `render.h`, video initialization fails (leaving audio-only playback)
+/// if `loadfile` starts before `mpv_render_context_create()` completes.
+struct PendingLoadGate {
+    inner: Mutex<LoadGateState>,
+}
+
+struct LoadGateState {
+    ready: bool,
+    pending: Option<PathBuf>,
+}
+
+impl PendingLoadGate {
+    fn new() -> Self {
+        Self {
+            inner: Mutex::new(LoadGateState {
+                ready: false,
+                pending: None,
+            }),
+        }
+    }
+
+    fn request(&self, path: &Path) -> bool {
+        let mut g = self.inner.lock().unwrap();
+        if g.ready {
+            true
+        } else {
+            g.pending = Some(path.to_path_buf());
+            false
+        }
+    }
+
+    fn mark_ready(&self) -> Option<PathBuf> {
+        let mut g = self.inner.lock().unwrap();
+        g.ready = true;
+        g.pending.take()
+    }
+
+    fn mark_unready(&self) {
+        let mut g = self.inner.lock().unwrap();
+        g.ready = false;
+    }
+}
+
 pub struct Player {
     handle: MpvHandlePtr,
     state: Arc<Mutex<PlayerSnapshot>>,
     file_loaded: Arc<AtomicBool>,
     shutting_down: Arc<AtomicBool>,
+    load_gate: PendingLoadGate,
 }
 
 impl Player {
@@ -154,6 +199,7 @@ impl Player {
             state: Arc::clone(&state),
             file_loaded: Arc::clone(&file_loaded),
             shutting_down: Arc::clone(&shutting_down),
+            load_gate: PendingLoadGate::new(),
         });
 
         let event_handle = MpvHandlePtr(handle);
@@ -191,10 +237,34 @@ impl Player {
     }
 
     pub fn load_file(&self, path: &Path) -> Result<(), String> {
+        if !self.load_gate.request(path) {
+            return Ok(());
+        }
+        self.load_file_now(path)
+    }
+
+    fn load_file_now(&self, path: &Path) -> Result<(), String> {
         let path_str = path.to_string_lossy();
         self.command(&["loadfile", &path_str, "replace"])?;
-        self.set_pause(false)?;
+        // Async command so calling from CAOpenGLLayer::copyCGLContextForPixelFormat
+        // never blocks the main thread waiting on mpv's core lock.
+        self.command(&["set", "pause", "no"])?;
         Ok(())
+    }
+
+    pub fn mark_render_ready(&self) {
+        if let Some(path) = self.load_gate.mark_ready()
+            && let Err(e) = self.load_file_now(&path)
+        {
+            eprintln!(
+                "[player] failed to load buffered file {}: {e}",
+                path.display()
+            );
+        }
+    }
+
+    pub fn mark_render_unready(&self) {
+        self.load_gate.mark_unready();
     }
 
     pub fn toggle_pause(&self) -> Result<bool, String> {
@@ -486,5 +556,30 @@ fn check_err(err: c_int, context: &str) -> Result<(), String> {
         Err(format!("{context}: {}", error_string(err)))
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn load_gate_buffers_until_render_ready() {
+        let gate = PendingLoadGate::new();
+        assert!(!gate.request(Path::new("/tmp/first.mp4")));
+        assert!(!gate.request(Path::new("/tmp/second.mp4")));
+        assert_eq!(gate.mark_ready(), Some(PathBuf::from("/tmp/second.mp4")));
+        assert_eq!(gate.mark_ready(), None);
+        assert!(gate.request(Path::new("/tmp/third.mp4")));
+    }
+
+    #[test]
+    fn load_gate_rebuffers_after_unready() {
+        let gate = PendingLoadGate::new();
+        assert_eq!(gate.mark_ready(), None);
+        assert!(gate.request(Path::new("/tmp/a.mp4")));
+        gate.mark_unready();
+        assert!(!gate.request(Path::new("/tmp/b.mp4")));
+        assert_eq!(gate.mark_ready(), Some(PathBuf::from("/tmp/b.mp4")));
     }
 }

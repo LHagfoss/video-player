@@ -24,48 +24,56 @@ pub fn init_glass_layer(window: &WebviewWindow) -> Result<(), String> {
         .ns_window()
         .map_err(|e| format!("failed to get NSWindow: {e}"))? as usize;
 
-    window
-        .run_on_main_thread(move || {
-            let mtm = MainThreadMarker::new().expect("must run on main thread");
-            let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
-            let Some(content_view) = ns_window.contentView() else {
-                return;
-            };
+    let init = move |mtm: MainThreadMarker| {
+        let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
+        let Some(content_view) = ns_window.contentView() else {
+            return;
+        };
 
-            let bounds = content_view.bounds();
-            let container = NSView::initWithFrame(
-                mtm.alloc::<NSView>(),
-                NSRect::new(
-                    NSPoint::new(0.0, 0.0),
-                    NSSize::new(bounds.size.width, bounds.size.height),
-                ),
+        let bounds = content_view.bounds();
+        let container = NSView::initWithFrame(
+            mtm.alloc::<NSView>(),
+            NSRect::new(
+                NSPoint::new(0.0, 0.0),
+                NSSize::new(bounds.size.width, bounds.size.height),
+            ),
+        );
+        container.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+
+        // Place the glass container directly below the topmost subview (WKWebView),
+        // which puts it ABOVE the MpvVideoView!
+        let subviews = content_view.subviews();
+        if let Some(webview) = subviews.lastObject() {
+            content_view.addSubview_positioned_relativeTo(
+                &container,
+                NSWindowOrderingMode::Below,
+                Some(&webview),
             );
-            container.setAutoresizingMask(
-                NSAutoresizingMaskOptions::ViewWidthSizable
-                    | NSAutoresizingMaskOptions::ViewHeightSizable,
-            );
+        } else {
+            content_view.addSubview(&container);
+        }
 
-            // Place the glass container directly below the topmost subview (WKWebView),
-            // which puts it ABOVE the MpvVideoView!
-            let subviews = content_view.subviews();
-            if let Some(webview) = subviews.lastObject() {
-                content_view.addSubview_positioned_relativeTo(
-                    &container,
-                    NSWindowOrderingMode::Below,
-                    Some(&webview),
-                );
-            } else {
-                content_view.addSubview(&container);
-            }
-
-            GLASS_STATE.with(|slot| {
-                *slot.borrow_mut() = Some(GlassState {
-                    container,
-                    views: HashMap::new(),
-                });
+        GLASS_STATE.with(|slot| {
+            *slot.borrow_mut() = Some(GlassState {
+                container,
+                views: HashMap::new(),
             });
-        })
-        .map_err(|e| format!("run_on_main_thread failed: {e}"))?;
+        });
+    };
+
+    if let Some(mtm) = MainThreadMarker::new() {
+        init(mtm);
+    } else {
+        window
+            .run_on_main_thread(move || {
+                let mtm = MainThreadMarker::new().expect("must run on main thread");
+                init(mtm);
+            })
+            .map_err(|e| format!("run_on_main_thread failed: {e}"))?;
+    }
 
     Ok(())
 }
