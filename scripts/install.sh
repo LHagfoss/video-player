@@ -2,8 +2,8 @@
 # video-player installer for macOS and Linux
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/LHagfoss/video-player/main/scripts/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/LHagfoss/video-player/main/scripts/install.sh | bash -s -- --version 0.1.0
+#   curl -fsSL https://vidp.lhagfoss.com/install | bash
+#   curl -fsSL https://vidp.lhagfoss.com/install | bash -s -- --version 0.1.0
 #
 # Options:
 #   --version VER    Install a specific release (e.g. 0.1.0), or VIDEO_PLAYER_VERSION
