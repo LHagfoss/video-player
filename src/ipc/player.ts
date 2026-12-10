@@ -16,6 +16,15 @@ export interface Track {
   external: boolean;
 }
 
+/** Mirrors `Chapter` in `src-tauri/src/player/chapters.rs`. */
+export interface Chapter {
+  title: string | null;
+  time: number;
+}
+
+/** Both ends of the A–B loop, as far as they are set. */
+export type AbLoop = [number | null, number | null];
+
 export interface PlayerSnapshot {
   path: string | null;
   filename: string | null;
@@ -30,6 +39,9 @@ export interface PlayerSnapshot {
   has_file: boolean;
   tracks: Track[];
   sub_delay: number;
+  speed: number;
+  chapters: Chapter[];
+  ab_loop: AbLoop;
   error: string | null;
 }
 
@@ -44,6 +56,9 @@ export type PlayerEvent =
   | { type: "video_size"; width: number; height: number }
   | { type: "tracks"; value: Track[] }
   | { type: "sub_delay"; value: number }
+  | { type: "speed"; value: number }
+  | { type: "chapters"; value: Chapter[] }
+  | { type: "ab_loop"; value: AbLoop }
   | { type: "ended" };
 
 export interface GlassRect {

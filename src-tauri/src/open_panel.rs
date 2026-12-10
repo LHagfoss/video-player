@@ -59,7 +59,7 @@ pub fn install_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
 
 /// Extensions offered in the picker; mirrors `CFBundleDocumentTypes`.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-const VIDEO_EXTENSIONS: &[&str] = &[
+pub const VIDEO_EXTENSIONS: &[&str] = &[
     "mp4", "mkv", "mov", "webm", "avi", "m4v", "ts", "m2ts", "flv", "wmv", "mpg", "mpeg", "ogv",
     "3gp",
 ];

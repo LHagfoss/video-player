@@ -9,6 +9,19 @@ import { EASE, STEP_BTN, Stepper, type StepperProps, signedSeconds } from "./Ste
 
 const SEEK_STEPS = [5, 10, 15, 30];
 
+/** Runs in `src/lib/shortcuts.ts`. */
+const SHORTCUTS: [string, string[]][] = [
+  ["Slower, faster, normal speed", ["−", "+", "⌫"]],
+  ["Previous or next video", ["P", "N"]],
+  ["Previous or next chapter", ["⇞", "⇟"]],
+  ["Step one frame", [",", "."]],
+  ["Loop a part (A–B)", ["L"]],
+  ["Repeat the video", ["R"]],
+  ["Screenshot", ["S"]],
+  ["Mini player", ["I"]],
+  ["Always on top", ["T"]],
+];
+
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -129,8 +142,8 @@ export default function SettingsPanel() {
       onKeyDown={(e) => {
         if (e.key !== "Escape") e.stopPropagation();
       }}
-      className={`fixed top-12 right-4 z-30 w-[312px] transition-opacity duration-200 ease-[var(--ease-snappy)] starting:opacity-0 ${
-        open ? "opacity-100" : "pointer-events-none opacity-0"
+      className={`fixed top-12 right-4 z-30 w-[312px] settings-glass ${
+        open ? "" : "settings-hidden pointer-events-none"
       } ${hasFile ? "" : "ring-1 ring-fill-strong ring-inset"}`}
     >
       <div
@@ -174,6 +187,14 @@ export default function SettingsPanel() {
           />
         </Section>
 
+        <Section title="Feedback">
+          <SwitchRow
+            label="Trackpad taps on controls"
+            on={settings.haptics}
+            onChange={(haptics) => update({ haptics })}
+          />
+        </Section>
+
         <Section title="Keyboard">
           <Row label="Arrow keys skip">
             <div className="flex rounded-full bg-fill-subtle p-0.5">
@@ -195,6 +216,20 @@ export default function SettingsPanel() {
               ))}
             </div>
           </Row>
+          {SHORTCUTS.map(([label, keys]) => (
+            <Row key={label} label={label}>
+              <span className="flex gap-1">
+                {keys.map((key) => (
+                  <kbd
+                    key={key}
+                    className="grid h-5 min-w-5 place-items-center rounded-[5px] bg-fill px-1.5 font-sans text-[11px] text-control"
+                  >
+                    {key}
+                  </kbd>
+                ))}
+              </span>
+            </Row>
+          ))}
         </Section>
 
         <Section title="Subtitles">

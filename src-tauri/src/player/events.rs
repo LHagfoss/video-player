@@ -1,6 +1,6 @@
 //! Turns mpv events into snapshot updates and typed webview events.
 
-use super::{Player, Track, error_string, ffi};
+use super::{Chapter, Player, Track, error_string, ffi};
 use crate::timing::TimingRecorder;
 use serde::Serialize;
 use std::ffi::{CStr, c_char, c_int, c_void};
@@ -45,6 +45,15 @@ pub enum PlayerEvent {
     },
     SubDelay {
         value: f64,
+    },
+    Speed {
+        value: f64,
+    },
+    Chapters {
+        value: Vec<Chapter>,
+    },
+    AbLoop {
+        value: [Option<f64>; 2],
     },
     Ended,
 }
@@ -200,6 +209,26 @@ pub(super) fn run_event_loop(player: &Player, app: &AppHandle, timing: &Arc<Timi
                         let val = unsafe { *(prop.data.cast::<f64>()) };
                         state.lock().unwrap().sub_delay = val;
                         let _ = app.emit(PLAYER_EVENT_NAME, PlayerEvent::SubDelay { value: val });
+                    }
+                    13 => {
+                        let val = unsafe { *(prop.data.cast::<f64>()) };
+                        state.lock().unwrap().speed = val;
+                        let _ = app.emit(PLAYER_EVENT_NAME, PlayerEvent::Speed { value: val });
+                    }
+                    14 => {
+                        let value =
+                            Chapter::parse_list(&read_c_string(prop.data).unwrap_or_default());
+                        state.lock().unwrap().chapters.clone_from(&value);
+                        let _ = app.emit(PLAYER_EVENT_NAME, PlayerEvent::Chapters { value });
+                    }
+                    id @ (15 | 16) => {
+                        let end = read_c_string(prop.data).and_then(|s| s.parse().ok());
+                        let value = {
+                            let mut s = state.lock().unwrap();
+                            s.ab_loop[usize::from(id == 16)] = end;
+                            s.ab_loop
+                        };
+                        let _ = app.emit(PLAYER_EVENT_NAME, PlayerEvent::AbLoop { value });
                     }
                     _ => {}
                 }

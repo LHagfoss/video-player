@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import {
+  type AbLoop,
+  type Chapter,
   getPlayerSnapshot,
   listenPlayerEvents,
   notifyUiReady,
@@ -25,6 +27,9 @@ interface PlayerStore {
   tracks: Track[];
   /** Seconds; mpv resets it on every new file. */
   subDelay: number;
+  speed: number;
+  chapters: Chapter[];
+  abLoop: AbLoop;
   applySnapshot: (snap: PlayerSnapshot) => void;
   applyEvent: (ev: PlayerEvent) => void;
   setLocalTimePos: (timePos: number) => void;
@@ -46,6 +51,9 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
   hasFile: false,
   tracks: [],
   subDelay: 0,
+  speed: 1,
+  chapters: [],
+  abLoop: [null, null],
 
   applySnapshot: (snap) =>
     set({
@@ -63,6 +71,9 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
       hasFile: snap.has_file,
       tracks: snap.tracks,
       subDelay: snap.sub_delay,
+      speed: snap.speed,
+      chapters: snap.chapters,
+      abLoop: snap.ab_loop,
     }),
 
   applyEvent: (ev) => {
@@ -103,6 +114,15 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
         break;
       case "sub_delay":
         set({ subDelay: ev.value });
+        break;
+      case "speed":
+        set({ speed: ev.value });
+        break;
+      case "chapters":
+        set({ chapters: ev.value });
+        break;
+      case "ab_loop":
+        set({ abLoop: ev.value });
         break;
       case "ended":
         break;

@@ -3,6 +3,8 @@ mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
+mod mini;
+#[cfg(target_os = "macos")]
 mod pinch;
 
 use crate::player::Player;
@@ -37,6 +39,19 @@ pub fn install_pinch(window: &WebviewWindow, player: Arc<Player>) -> Result<(), 
     {
         let _ = (window, player);
         Ok(())
+    }
+}
+
+/// Switches the floating mini player on or off and says which.
+pub fn toggle_mini_player(window: &WebviewWindow) -> Result<bool, String> {
+    #[cfg(target_os = "macos")]
+    {
+        mini::toggle(window)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window;
+        Err("Not available on this system yet".into())
     }
 }
 

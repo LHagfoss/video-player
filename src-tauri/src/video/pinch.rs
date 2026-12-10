@@ -1,13 +1,15 @@
 //! Trackpad pinch: spread to enter fullscreen, pinch to leave it. WKWebView
 //! doesn't pass these events on to JavaScript, so an AppKit monitor reads them.
 
+use crate::haptics::{self, Haptic};
 use crate::player::Player;
+use crate::settings::SettingsStore;
 use block2::RcBlock;
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventPhase, NSWindow};
 use std::cell::Cell;
 use std::ptr::{NonNull, null_mut};
 use std::sync::Arc;
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 
 /// How far the fingers must travel before a pinch counts.
 const THRESHOLD: f64 = 0.15;
@@ -51,9 +53,16 @@ pub fn install(window: &WebviewWindow, player: Arc<Player>) -> Result<(), String
         pinch.set(current);
         if let Some(fullscreen) = target
             && window.is_fullscreen().is_ok_and(|now| now != fullscreen)
-            && let Err(e) = window.set_fullscreen(fullscreen)
         {
-            eprintln!("[pinch] {e}");
+            if window
+                .try_state::<SettingsStore>()
+                .is_some_and(|s| s.get().haptics)
+            {
+                haptics::perform(Haptic::Snap);
+            }
+            if let Err(e) = window.set_fullscreen(fullscreen) {
+                eprintln!("[pinch] {e}");
+            }
         }
         null_mut()
     });

@@ -5,6 +5,8 @@ export interface HudState {
   id: number;
   title: string;
   subtitle: string;
+  /** 0 to 1; draws a bar. */
+  progress?: number;
   visible: boolean;
 }
 
@@ -33,7 +35,7 @@ interface UiStore {
   setHoveringChrome: (hovering: boolean) => void;
   toggleShowRemaining: () => void;
   cycleAspectRatio: () => AspectRatio;
-  showHud: (title: string, subtitle: string) => void;
+  showHud: (title: string, subtitle: string, progress?: number) => void;
   hideHud: () => void;
   setSettingsOpen: (open: boolean) => void;
   setTracksOpen: (open: boolean) => void;
@@ -65,12 +67,12 @@ export const useUiStore = create<UiStore>((set, get) => ({
     return next;
   },
 
-  showHud: (title, subtitle) => {
+  showHud: (title, subtitle, progress) => {
     if (hudHideTimer) clearTimeout(hudHideTimer);
     if (hudClearTimer) clearTimeout(hudClearTimer);
 
     const id = ++hudCounter;
-    set({ hud: { id, title, subtitle, visible: true } });
+    set({ hud: { id, title, subtitle, progress, visible: true } });
 
     hudHideTimer = setTimeout(() => {
       set((s) => (s.hud && s.hud.id === id ? { hud: { ...s.hud, visible: false } } : s));
