@@ -2,6 +2,8 @@
 mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod pinch;
 
 use crate::player::Player;
 use crate::timing::TimingRecorder;
@@ -22,6 +24,19 @@ pub fn attach_video_surface(
     {
         let _ = (window, player, timing, app);
         Err("video surface not implemented on this platform yet".into())
+    }
+}
+
+/// Pinching the trackpad enters and leaves fullscreen.
+pub fn install_pinch(window: &WebviewWindow, player: Arc<Player>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        pinch::install(window, player)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, player);
+        Ok(())
     }
 }
 

@@ -72,11 +72,22 @@ pub fn run() {
     let pending_open: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
     let setup_pending_open = Arc::clone(&pending_open);
 
+    // mpv starts while AppKit builds the window.
+    let player_thread = std::thread::spawn(Player::new);
+
     let app = tauri::Builder::default()
+        // `open_panel::install_menu` sets the menu; don't build one to replace.
+        .enable_macos_default_menu(false)
         .setup(move |app| {
             let handle = app.handle().clone();
-            let player =
-                Player::new(handle.clone(), Arc::clone(&timing)).map_err(std::io::Error::other)?;
+            let player = player_thread
+                .join()
+                .unwrap_or_else(|_| Err("mpv failed to start".into()))
+                .and_then(|player| {
+                    player.start_events(handle.clone(), Arc::clone(&timing))?;
+                    Ok(player)
+                })
+                .map_err(std::io::Error::other)?;
 
             let window = app
                 .get_webview_window("main")
@@ -99,6 +110,14 @@ pub fn run() {
                 eprintln!("[player] failed to load initial file: {e}");
             }
 
+            // 4. Show the window, without traffic lights when opening straight into
+            // a video. Everything below can wait.
+            if has_initial {
+                video::set_chrome_visible(&window, false);
+            }
+            window.show()?;
+            timing.mark_window_shown();
+
             let settings =
                 settings::SettingsStore::load(app.path().app_config_dir()?.join("settings.json"));
             if let Err(e) = player.set_sub_scale(settings.get().sub_scale) {
@@ -106,15 +125,14 @@ pub fn run() {
             }
             app.manage(settings);
 
-            // 4. Hide traffic lights at rest when opening directly into a video.
-            if has_initial {
-                video::set_chrome_visible(&window, false);
-            }
-
             app.manage(AppState {
                 player: Arc::clone(&player),
                 timing: Arc::clone(&timing),
             });
+
+            if let Err(e) = video::install_pinch(&window, Arc::clone(&player)) {
+                eprintln!("[pinch] {e}");
+            }
 
             // Let `vidp ctl` and later `vidp <file>` runs reach this one.
             if !bench_mode {
@@ -201,15 +219,11 @@ pub fn run() {
         .expect("error while building VidP");
 
     app.run(move |app_handle, event| {
-        if let tauri::RunEvent::Ready = event {
-            if let Some(window) = app_handle.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-                video::request_redraw(&window);
-            }
-            if let Some(state) = app_handle.try_state::<AppState>() {
-                state.timing.mark_window_shown();
-            }
+        if let tauri::RunEvent::Ready = event
+            && let Some(window) = app_handle.get_webview_window("main")
+        {
+            let _ = window.set_focus();
+            video::request_redraw(&window);
         }
         #[cfg(not(target_os = "macos"))]
         let _ = &pending_open;
