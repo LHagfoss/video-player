@@ -82,7 +82,8 @@ export const useUiStore = create<UiStore>((set, get) => ({
     set({ hud: null });
   },
 
-  setSettingsOpen: (open) => set({ settingsOpen: open }),
+  // The hidden bar may never get its mouseleave, so clear the hover here.
+  setSettingsOpen: (open) => set({ settingsOpen: open, hoveringChrome: false }),
 
   openVideo: async () => {
     if (openInFlight) return;

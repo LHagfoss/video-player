@@ -103,14 +103,14 @@ export default function Osc() {
   const setLocalTimePos = usePlayerStore((s) => s.setLocalTimePos);
   const setLocalVolume = usePlayerStore((s) => s.setLocalVolume);
 
-  const visible = useUiStore((s) => s.chromeVisible);
+  // Settings can overlap the bar, and its controls would show through the glass.
+  const visible = useUiStore((s) => s.chromeVisible && !s.settingsOpen);
   const showRemaining = useUiStore((s) => s.showRemaining);
   const toggleShowRemaining = useUiStore((s) => s.toggleShowRemaining);
   const aspectRatio = useUiStore((s) => s.aspectRatio);
   const cycleAspectRatio = useUiStore((s) => s.cycleAspectRatio);
   const setHovering = useUiStore((s) => s.setHoveringChrome);
   const showHud = useUiStore((s) => s.showHud);
-  const settingsOpen = useUiStore((s) => s.settingsOpen === true);
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen);
 
   const seekTrackRef = useRef<HTMLDivElement>(null);
@@ -378,8 +378,7 @@ export default function Osc() {
             </button>
             <button
               type="button"
-              onClick={() => setSettingsOpen(!settingsOpen)}
-              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen(true)}
               aria-label="Settings"
               className={`${CHROME_BTN} h-7 w-[28px]`}
             >
