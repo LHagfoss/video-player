@@ -1,6 +1,5 @@
 #![allow(deprecated)]
 
-use super::frame_timing;
 use crate::player::Player;
 use crate::player::ffi;
 use crate::timing::TimingRecorder;
@@ -58,6 +57,12 @@ unsafe extern "C" {
     fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 
+    static _dispatch_main_q: c_void;
+    fn dispatch_async_f(
+        queue: *const c_void,
+        context: *mut c_void,
+        work: unsafe extern "C" fn(*mut c_void),
+    );
 }
 
 thread_local! {
@@ -90,22 +95,6 @@ struct RenderState {
     first_frame_marked: AtomicBool,
 }
 
-/// Waits for the next frame's display time without blocking the main thread,
-/// which would stall every animation and click for as long as video plays.
-unsafe extern "C" fn main_thread_update(ctx: *mut c_void) {
-    if ctx.is_null() {
-        return;
-    }
-    let state = unsafe { &*ctx.cast::<RenderState>() };
-    let render_ctx = *state.render_ctx.lock().unwrap() as *mut ffi::mpv_render_context;
-    let wait = unsafe { frame_timing::until_next_frame(render_ctx, state.player.raw_handle()) };
-    if wait.is_zero() {
-        unsafe { main_thread_redraw(ctx) };
-    } else {
-        unsafe { frame_timing::on_main_after(wait, ctx, main_thread_redraw) };
-    }
-}
-
 unsafe extern "C" fn main_thread_redraw(ctx: *mut c_void) {
     if ctx.is_null() {
         return;
@@ -135,7 +124,7 @@ unsafe extern "C" fn mpv_update_callback(cb_ctx: *mut c_void) {
         };
         let raw = Arc::into_raw(cloned) as *mut c_void;
         unsafe {
-            frame_timing::on_main(raw, main_thread_update);
+            dispatch_async_f(&raw const _dispatch_main_q, raw, main_thread_redraw);
         }
     }
 }
@@ -344,7 +333,8 @@ define_class!(
                 internal_format: 0,
             };
             let mut flip_y: c_int = 1;
-            // `main_thread_update` already waited.
+            // Waiting for the frame's time here would hold up every click and
+            // gesture: this runs on the main thread.
             let mut block: c_int = 0;
             let mut params = [
                 ffi::mpv_render_param {

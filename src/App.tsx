@@ -2,20 +2,18 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import {
   listenNotices,
   seekRelative,
-  setAspectRatio,
   setChromeVisible as setNativeChromeVisible,
   setCursorVisible as setNativeCursorVisible,
   setVolume,
   startDragging,
   toggleFullscreen,
-  toggleMute,
-  togglePause,
 } from "./ipc/player";
 import { listenOpenSettings } from "./ipc/settings";
+import { haptic, installHaptics } from "./lib/haptics";
 import { formatTimePadded } from "./lib/time";
 import { initPlayerBridge, usePlayerStore } from "./state/player";
 import { loadSettings, useSettingsStore } from "./state/settings";
-import { aspectRatioLabel, useUiStore } from "./state/ui";
+import { useUiStore } from "./state/ui";
 import { HudPill } from "./ui/HudPill";
 import { TopBar } from "./ui/TopBar";
 import { Welcome } from "./ui/Welcome";
@@ -114,84 +112,8 @@ export function App() {
     return () => void unlisten.then((fn) => fn()).catch(() => {});
   }, [showHud]);
 
-  // Keyboard shortcuts.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      const player = usePlayerStore.getState();
-      if (!player.hasFile) return;
-
-      switch (e.key) {
-        case " ": {
-          e.preventDefault();
-          if (e.repeat) break;
-          void togglePause()
-            .then((nextPaused) => {
-              showHud(
-                nextPaused ? "Pause" : player.eof ? "Replay" : "Resume",
-                `${formatTimePadded(player.eof ? 0 : player.timePos)} / ${formatTimePadded(player.duration)}`,
-              );
-            })
-            .catch(() => {});
-          break;
-        }
-        case "ArrowLeft":
-        case "ArrowRight": {
-          e.preventDefault();
-          const base = useSettingsStore.getState().seek_step;
-          const step = (e.shiftKey ? base * 3 : base) * (e.key === "ArrowRight" ? 1 : -1);
-          const target = Math.min(player.duration, Math.max(0, player.timePos + step));
-          player.setLocalTimePos(target);
-          void seekRelative(step).catch(() => {});
-          showHud(
-            step > 0 ? `+${step}s` : `${step}s`,
-            `${formatTimePadded(target)} / ${formatTimePadded(player.duration)}`,
-          );
-          break;
-        }
-        case "ArrowUp":
-        case "ArrowDown": {
-          e.preventDefault();
-          const delta = e.key === "ArrowUp" ? 5 : -5;
-          const next = Math.min(150, Math.max(0, Math.round(player.volume + delta)));
-          player.setLocalVolume(next);
-          void setVolume(next).catch(() => {});
-          showHud("Volume", `${next}%`);
-          break;
-        }
-        case "f":
-        case "F": {
-          e.preventDefault();
-          void toggleFullscreen().catch(() => {});
-          break;
-        }
-        case "m":
-        case "M": {
-          e.preventDefault();
-          void toggleMute()
-            .then((nextMuted) => {
-              showHud(
-                nextMuted ? "Muted" : "Volume",
-                nextMuted ? "0%" : `${Math.round(player.volume)}%`,
-              );
-            })
-            .catch(() => {});
-          break;
-        }
-        case "a":
-        case "A": {
-          e.preventDefault();
-          const next = useUiStore.getState().cycleAspectRatio();
-          void setAspectRatio(next).catch(() => {});
-          showHud("Aspect Ratio", aspectRatioLabel(next));
-          break;
-        }
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showHud]);
+  // Trackpad taps on every control.
+  useEffect(() => installHaptics(), []);
 
   // Trackpad two-finger scroll with momentum: horizontal = seek, vertical = volume.
   const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
@@ -214,7 +136,11 @@ export function App() {
         player.duration,
         Math.max(0, player.timePos + pendingSeekRef.current),
       );
-      showHud("Seek", `${formatTimePadded(target)} / ${formatTimePadded(player.duration)}`);
+      showHud(
+        "Seek",
+        `${formatTimePadded(target)} / ${formatTimePadded(player.duration)}`,
+        player.duration > 0 ? target / player.duration : undefined,
+      );
 
       if (!seekFlushTimerRef.current) {
         seekFlushTimerRef.current = setTimeout(() => {
@@ -228,9 +154,13 @@ export function App() {
       }
     } else if (scroll_volume && Math.abs(e.deltaY) >= 0.5) {
       const next = Math.min(150, Math.max(0, player.volume - e.deltaY * 0.25 * scroll_speed));
+      // A tap at silence, at full volume, and where boosting ends.
+      if ([0, 100, 150].some((v) => next === v || (next - v) * (player.volume - v) < 0)) {
+        if (next !== player.volume) haptic("snap");
+      }
       player.setLocalVolume(next);
       void setVolume(next).catch(() => {});
-      showHud("Volume", `${Math.round(next)}%`);
+      showHud("Volume", `${Math.round(next)}%`, Math.min(1, next / 100));
     }
   };
 

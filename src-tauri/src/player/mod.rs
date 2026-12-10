@@ -1,9 +1,14 @@
+mod chapters;
 mod events;
 pub mod ffi;
 mod load_gate;
 mod properties;
+mod resume;
+mod thumbnails;
 mod tracks;
 
+pub use chapters::Chapter;
+pub use thumbnails::Thumbnailer;
 pub use tracks::{Track, TrackKind, is_subtitle_file};
 
 use crate::timing::TimingRecorder;
@@ -35,6 +40,10 @@ pub struct PlayerSnapshot {
     pub has_file: bool,
     pub tracks: Vec<Track>,
     pub sub_delay: f64,
+    pub speed: f64,
+    pub chapters: Vec<Chapter>,
+    /// Both ends of the A–B loop, as far as they are set.
+    pub ab_loop: [Option<f64>; 2],
     /// Why the last file failed to play, until the next one starts.
     pub error: Option<String>,
 }
@@ -55,6 +64,9 @@ impl Default for PlayerSnapshot {
             has_file: false,
             tracks: Vec::new(),
             sub_delay: 0.0,
+            speed: 1.0,
+            chapters: Vec::new(),
+            ab_loop: [None, None],
             error: None,
         }
     }
@@ -70,6 +82,8 @@ pub struct Player {
     file_loaded: AtomicBool,
     shutting_down: AtomicBool,
     load_gate: PendingLoadGate,
+    /// Whether positions are saved; see `resume.rs`.
+    resume: AtomicBool,
     /// How often playback (re)started, so a seek can wait for its frame.
     restarts: Mutex<u64>,
     restarted: Condvar,
@@ -111,9 +125,16 @@ impl Player {
             ("osc", "no"),
             ("osd-level", "0"),
             ("audio-display", "no"),
-            // Subtitle delay fixes one file; don't carry it into the next.
-            ("reset-on-next-file", "sub-delay"),
+            // These belong to one file; don't carry them into the next.
+            (
+                "reset-on-next-file",
+                "sub-delay,ab-loop-a,ab-loop-b,loop-file",
+            ),
+            ("resume-playback", "no"),
             ("terminal", "no"),
+            // Frames arrive when they are due, not early: the main thread draws
+            // them and must not wait (see BLOCK_FOR_TARGET_TIME in video/macos.rs).
+            ("video-timing-offset", "0"),
         ];
 
         for (k, v) in options {
@@ -138,6 +159,11 @@ impl Player {
         observe(handle, 10, "dheight", ffi::MPV_FORMAT_INT64);
         observe(handle, 11, "track-list", ffi::MPV_FORMAT_STRING);
         observe(handle, 12, "sub-delay", ffi::MPV_FORMAT_DOUBLE);
+        observe(handle, 13, "speed", ffi::MPV_FORMAT_DOUBLE);
+        observe(handle, 14, "chapter-list", ffi::MPV_FORMAT_STRING);
+        // A time, or "no".
+        observe(handle, 15, "ab-loop-a", ffi::MPV_FORMAT_STRING);
+        observe(handle, 16, "ab-loop-b", ffi::MPV_FORMAT_STRING);
 
         let player = Arc::new(Self {
             handle: MpvHandlePtr(handle),
@@ -145,6 +171,7 @@ impl Player {
             file_loaded: AtomicBool::new(false),
             shutting_down: AtomicBool::new(false),
             load_gate: PendingLoadGate::new(),
+            resume: AtomicBool::new(false),
             restarts: Mutex::new(0),
             restarted: Condvar::new(),
             pending_subtitles: Mutex::new(Vec::new()),
@@ -186,6 +213,7 @@ impl Player {
     }
 
     fn load_file_now(&self, path: &Path) -> Result<(), String> {
+        self.save_position();
         let path_str = path.to_string_lossy();
         self.command(&["loadfile", &path_str, "replace"])?;
         // Async command so calling from CAOpenGLLayer::copyCGLContextForPixelFormat
@@ -321,6 +349,11 @@ impl Player {
         self.command(&["set", "sub-delay", &format!("{seconds:.2}")])
     }
 
+    pub fn set_speed(&self, speed: f64) -> Result<(), String> {
+        let speed = speed.clamp(0.25, 4.0);
+        self.command(&["set", "speed", &format!("{speed:.2}")])
+    }
+
     pub fn command(&self, args: &[&str]) -> Result<(), String> {
         let c_args: Vec<CString> = args
             .iter()
@@ -335,6 +368,7 @@ impl Player {
 
     pub fn shutdown(&self) {
         if !self.shutting_down.swap(true, Ordering::SeqCst) {
+            self.save_position();
             unsafe {
                 ffi::mpv_wakeup(self.handle.0);
             }

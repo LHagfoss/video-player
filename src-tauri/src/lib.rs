@@ -3,7 +3,9 @@ mod commands;
 mod control;
 mod default_player;
 mod doctor;
+mod folder;
 mod glass;
+mod haptics;
 mod open;
 mod open_panel;
 mod player;
@@ -100,6 +102,12 @@ pub fn run() {
             // 2. Attach native glass container between video surface and WKWebView.
             glass::init_glass_layer(&window).map_err(std::io::Error::other)?;
 
+            if !bench_mode
+                && let Err(e) = player.enable_resume(&app.path().app_data_dir()?.join("positions"))
+            {
+                eprintln!("[resume] {e}");
+            }
+
             // 3. Load initial file immediately — never wait for JS/webview.
             let initial_file =
                 initial_file.or_else(|| setup_pending_open.lock().ok().and_then(|mut g| g.take()));
@@ -125,6 +133,7 @@ pub fn run() {
             }
             app.manage(settings);
 
+            app.manage(player::Thumbnailer::default());
             app.manage(AppState {
                 player: Arc::clone(&player),
                 timing: Arc::clone(&timing),
@@ -213,6 +222,18 @@ pub fn run() {
             commands::player_set_track,
             commands::is_default_player,
             commands::make_default_player,
+            commands::haptic,
+            commands::player_set_speed,
+            commands::player_ab_loop,
+            commands::player_toggle_repeat,
+            commands::player_step_frame,
+            commands::player_step_chapter,
+            commands::player_step_file,
+            commands::player_screenshot,
+            commands::thumbnail,
+            commands::thumbnails_close,
+            commands::toggle_mini_player,
+            commands::toggle_float,
             commands::ui_ready,
         ])
         .build(tauri::generate_context!())

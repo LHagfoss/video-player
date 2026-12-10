@@ -8,6 +8,7 @@ export interface Settings {
   scroll_volume: boolean;
   scroll_speed: number;
   sub_scale: number;
+  haptics: boolean;
 }
 
 export function getSettings(): Promise<Settings> {

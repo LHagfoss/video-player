@@ -1,7 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 
-export const EASE = "transition duration-150 ease-[var(--ease-snappy)]";
-export const STEP_BTN = `grid size-6 place-items-center rounded-full text-control ${EASE} hover:bg-fill-strong hover:text-control-hover active:scale-90 disabled:pointer-events-none disabled:opacity-30`;
+export const EASE = "transition duration-300 ease-[var(--ease-spring)]";
+export const STEP_BTN = `grid size-6 place-items-center rounded-full text-control ${EASE} hover:bg-fill-strong hover:text-control-hover active:scale-[0.82] disabled:pointer-events-none disabled:opacity-30`;
 
 export const signedSeconds = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}s`;
 

@@ -35,8 +35,11 @@ pub const MPV_RENDER_PARAM_API_TYPE: c_int = 1;
 pub const MPV_RENDER_PARAM_OPENGL_INIT_PARAMS: c_int = 2;
 pub const MPV_RENDER_PARAM_OPENGL_FBO: c_int = 3;
 pub const MPV_RENDER_PARAM_FLIP_Y: c_int = 4;
-pub const MPV_RENDER_PARAM_NEXT_FRAME_INFO: c_int = 11;
 pub const MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME: c_int = 12;
+pub const MPV_RENDER_PARAM_SW_SIZE: c_int = 17;
+pub const MPV_RENDER_PARAM_SW_FORMAT: c_int = 18;
+pub const MPV_RENDER_PARAM_SW_STRIDE: c_int = 19;
+pub const MPV_RENDER_PARAM_SW_POINTER: c_int = 20;
 
 pub const MPV_RENDER_UPDATE_FRAME: u64 = 1;
 
@@ -81,15 +84,6 @@ pub struct mpv_opengl_fbo {
     pub w: c_int,
     pub h: c_int,
     pub internal_format: c_int,
-}
-
-#[derive(Default)]
-#[repr(C)]
-pub struct mpv_render_frame_info {
-    pub flags: u64,
-    /// When to show the frame. 0 means now; the unit is not as documented, see
-    /// `video/frame_timing.rs`.
-    pub target_time: i64,
 }
 
 pub type mpv_render_update_fn = Option<unsafe extern "C" fn(cb_ctx: *mut c_void)>;
@@ -155,11 +149,6 @@ unsafe extern "C" {
         callback: mpv_render_update_fn,
         callback_ctx: *mut c_void,
     );
-    pub fn mpv_get_time_us(ctx: *mut mpv_handle) -> i64;
-    pub fn mpv_render_context_get_info(
-        ctx: *mut mpv_render_context,
-        param: mpv_render_param,
-    ) -> c_int;
     pub fn mpv_render_context_update(ctx: *mut mpv_render_context) -> u64;
     pub fn mpv_render_context_render(
         ctx: *mut mpv_render_context,

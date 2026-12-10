@@ -7,9 +7,6 @@ interface Entry {
   visible: boolean;
 }
 
-/** Longer than any panel transition in src/index.css. */
-const GLASS_ANIMATE_MS = 340;
-
 const entries = new Map<string, Entry>();
 let scheduledRaf = 0;
 let animateUntilMs = 0;
@@ -75,7 +72,7 @@ export function registerGlass(id: string, el: HTMLElement, radius: number, visib
   const prev = entries.get(id);
   const visibilityChanged = prev ? prev.visible !== visible : true;
   entries.set(id, { id, el, radius, visible });
-  scheduleGlassSync(visibilityChanged ? GLASS_ANIMATE_MS : 0);
+  scheduleGlassSync(visibilityChanged ? 480 : 0);
 }
 
 export function unregisterGlass(id: string) {

@@ -28,7 +28,7 @@ block2 = "0.6" # already built for Tauri
 objc2 = "0.6"
 objc2-core-foundation = "0.3"
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSGeometry", "NSObject", "NSString", "NSURL"] }
-objc2-app-kit = { version = "0.3", features = ["NSAnimationContext", "NSAppearance", "NSApplication", "NSButton", "NSColor", "NSControl", "NSCursor", "NSEvent", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSView", "NSVisualEffectView", "NSWindow", "block2"] }
+objc2-app-kit = { version = "0.3", features = ["NSAnimationContext", "NSAppearance", "NSApplication", "NSButton", "NSColor", "NSControl", "NSCursor", "NSEvent", "NSHapticFeedback", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSScreen", "NSView", "NSVisualEffectView", "NSWindow", "block2"] }
 objc2-quartz-core = { version = "0.3", features = ["CALayer", "CAOpenGLLayer", "CATransaction"] }
 
 [profile.release]

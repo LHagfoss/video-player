@@ -14,7 +14,21 @@
   --color-track-fill: rgba(255, 255, 255, 0.62);
   --color-knob: #ffffff;
   --shadow-knob: 0 1px 3px rgba(0, 0, 0, 0.45);
+  /* Overshoots by about 5% and settles. */
+  --ease-spring: linear(
+    0,
+    0.04 3%,
+    0.32 11%,
+    0.72 22%,
+    0.95 32%,
+    1.04 41%,
+    1.05 48%,
+    1.02 62%,
+    1 78%,
+    1
+  );
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pop: pop 320ms var(--ease-spring) both;
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Cantarell", system-ui, sans-serif;
 }
@@ -46,45 +60,121 @@ body,
   animation: fade-up 240ms var(--ease-snappy) both;
 }
 
-/* Panels over the video: quick in, a little slower out so the dismissal reads.
-   The native blur follows opacity and transform (src/lib/glassRegistry.ts),
-   which samples for GLASS_ANIMATE_MS; keep both durations below that. */
-@layer components {
-  .panel-motion {
-    transition:
-      opacity 160ms var(--ease-snappy),
-      transform 200ms var(--ease-snappy);
-  }
-  .panel-motion[data-visible="false"] {
+@keyframes pop {
+  from {
     opacity: 0;
-    transform: var(--panel-away);
+    scale: 0.7;
+  }
+}
+
+/* Layered, so the reduced-motion rule below wins. */
+@layer components {
+  .play-pause > svg {
+    grid-area: 1 / 1;
+    transition:
+      opacity 140ms ease-out,
+      rotate 380ms var(--ease-spring),
+      scale 380ms var(--ease-spring);
+  }
+  .play-pause[data-paused="true"] > :last-child {
+    opacity: 0;
+    scale: 0.5;
+    rotate: 45deg;
+  }
+  .play-pause[data-paused="false"] > :first-child {
+    opacity: 0;
+    scale: 0.5;
+    rotate: -45deg;
+  }
+
+  /* Buttons lift on hover, sink on press and spring back. */
+  .springy {
+    transition:
+      color 150ms var(--ease-snappy),
+      background-color 150ms var(--ease-snappy),
+      scale 420ms var(--ease-spring);
+  }
+  .springy:hover {
+    scale: 1.07;
+  }
+  .springy:active {
+    scale: 0.88;
+    transition-duration: 80ms;
+  }
+  .springy svg {
+    transition: translate 420ms var(--ease-spring);
+  }
+  .nudge-left:active svg {
+    translate: -3px;
+    transition-duration: 80ms;
+  }
+  .nudge-right:active svg {
+    translate: 3px;
+    transition-duration: 80ms;
+  }
+
+  /* Glass surfaces. The native blur follows for 480 ms (`registerGlass`), so
+   nothing here may run longer. */
+  .osc-glass,
+  .hud-glass,
+  .settings-glass {
+    transition:
+      opacity 220ms var(--ease-snappy),
+      translate 420ms var(--ease-spring),
+      scale 420ms var(--ease-spring);
+  }
+  .osc-hidden,
+  .hud-hidden,
+  .settings-hidden {
+    opacity: 0;
+    /* Eases in, so the dismissal reads instead of blinking out. */
     transition-duration: 260ms;
     transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
   }
+  .osc-hidden {
+    translate: 0 14px;
+    scale: 0.97;
+  }
+  .hud-glass {
+    transform-origin: top left;
+  }
+  .hud-hidden {
+    translate: -6px 0;
+    scale: 0.97;
+  }
+  .settings-glass {
+    transform-origin: top right;
+  }
+  .settings-hidden {
+    scale: 0.96;
+  }
   @starting-style {
-    .panel-motion {
+    .osc-glass,
+    .hud-glass,
+    .settings-glass {
       opacity: 0;
-      transform: var(--panel-away);
+      scale: 0.94;
     }
   }
-}
-.panel-osc {
-  --panel-away: translateY(14px) scale(0.97);
-  transform-origin: bottom;
-}
-.panel-hud {
-  --panel-away: translateY(-6px) scale(0.97);
-  transform-origin: top left;
-}
-.panel-settings {
-  --panel-away: translateY(-8px) scale(0.97);
-  transform-origin: top right;
+
+  .seek-preview {
+    opacity: 0;
+    scale: 0.92;
+    transform-origin: bottom;
+    transition:
+      opacity 140ms ease-out,
+      scale 320ms var(--ease-spring);
+  }
+  .seek-preview[data-shown="true"] {
+    opacity: 1;
+    scale: 1;
+  }
 }
 
 /* Clamp the dragged panel to the window, including during resize. */
 .osc-panel {
-  width: min(500px, calc(100vw - 48px));
-  --osc-max-x: calc(50vw - min(250px, 50vw - 24px) - 12px);
+  width: min(540px, calc(100vw - 48px));
+  --osc-max-x: calc(50vw - min(270px, 50vw - 24px) - 12px);
   translate: calc(-50% + clamp(calc(-1 * var(--osc-max-x)), var(--osc-x, 0px), var(--osc-max-x)))
     clamp(calc(64px + 100% - 100vh), var(--osc-y, 0px), 16px);
 }
@@ -118,7 +208,7 @@ body,
   max-height: min(380px, var(--radix-dropdown-menu-content-available-height));
 }
 .tracks-menu[data-state="open"] {
-  animation: menu-in 180ms var(--ease-snappy);
+  animation: menu-in 180ms var(--ease-spring);
 }
 .tracks-menu[data-state="open"] .tracks-glass {
   animation: glass-in 180ms var(--ease-snappy);
@@ -172,6 +262,7 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
+  .animate-pop,
   .tracks-menu[data-state] {
     animation-name: none;
   }
