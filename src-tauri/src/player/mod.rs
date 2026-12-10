@@ -114,6 +114,9 @@ impl Player {
             // Subtitle delay fixes one file; don't carry it into the next.
             ("reset-on-next-file", "sub-delay"),
             ("terminal", "no"),
+            // Frames arrive when they are due, not early: the main thread draws
+            // them and must not wait (see BLOCK_FOR_TARGET_TIME in video/macos.rs).
+            ("video-timing-offset", "0"),
         ];
 
         for (k, v) in options {

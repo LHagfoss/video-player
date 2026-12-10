@@ -333,6 +333,9 @@ define_class!(
                 internal_format: 0,
             };
             let mut flip_y: c_int = 1;
+            // Waiting for the frame's time here would hold up every click and
+            // gesture: this runs on the main thread.
+            let mut block: c_int = 0;
             let mut params = [
                 ffi::mpv_render_param {
                     r#type: ffi::MPV_RENDER_PARAM_OPENGL_FBO,
@@ -341,6 +344,10 @@ define_class!(
                 ffi::mpv_render_param {
                     r#type: ffi::MPV_RENDER_PARAM_FLIP_Y,
                     data: (&raw mut flip_y).cast::<c_void>(),
+                },
+                ffi::mpv_render_param {
+                    r#type: ffi::MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME,
+                    data: (&raw mut block).cast::<c_void>(),
                 },
                 ffi::mpv_render_param {
                     r#type: ffi::MPV_RENDER_PARAM_INVALID,
