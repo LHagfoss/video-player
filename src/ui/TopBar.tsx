@@ -23,8 +23,10 @@ export function TopBar() {
       onDoubleClick={() => {
         void toggleFullscreen().catch(() => {});
       }}
-      className={`fixed inset-x-0 top-0 z-20 flex h-10 items-center justify-center bg-gradient-to-b from-black/55 to-transparent px-24 transition-opacity duration-200 ease-out ${
-        visible ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+      className={`fixed inset-x-0 top-0 z-20 flex h-10 items-center justify-center bg-gradient-to-b from-black/55 to-transparent px-24 transition-[opacity,translate] duration-300 ease-[var(--ease-snappy)] ${
+        visible
+          ? "pointer-events-auto opacity-100"
+          : "pointer-events-none -translate-y-1.5 opacity-0"
       }`}
     >
       <span className="truncate text-[13px] font-medium tracking-[-0.01em] text-fg/88 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">

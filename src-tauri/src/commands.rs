@@ -1,13 +1,15 @@
 use crate::default_player;
+use crate::folder;
 use crate::glass::{self, GlassRect};
+use crate::haptics::{self, Haptic};
 use crate::open_panel;
-use crate::player::{Player, PlayerSnapshot, TrackKind};
+use crate::player::{Player, PlayerSnapshot, Thumbnailer, TrackKind};
 use crate::settings::{Settings, SettingsStore};
 use crate::timing::{StartupTimings, TimingRecorder};
 use crate::video;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 pub struct AppState {
     pub player: Arc<Player>,
@@ -196,6 +198,116 @@ pub fn is_default_player(app: AppHandle) -> bool {
 #[tauri::command]
 pub fn make_default_player(app: AppHandle) -> Result<(), String> {
     default_player::make_default(&app.config().identifier)
+}
+
+#[tauri::command]
+pub fn haptic(kind: Haptic) {
+    haptics::perform(kind);
+}
+
+#[tauri::command]
+pub fn player_set_speed(speed: f64, state: State<'_, AppState>) -> Result<(), String> {
+    state.player.set_speed(speed)
+}
+
+/// Sets A, then B, then clears the loop.
+#[tauri::command]
+pub fn player_ab_loop(state: State<'_, AppState>) -> Result<(), String> {
+    state.player.command(&["ab-loop"])
+}
+
+/// Repeats the whole video, or stops to; returns which.
+#[tauri::command(async)]
+pub fn player_toggle_repeat(state: State<'_, AppState>) -> Result<bool, String> {
+    let next = state.player.get_string("loop-file").as_deref() == Some("no");
+    state
+        .player
+        .set_string("loop-file", if next { "inf" } else { "no" })?;
+    Ok(next)
+}
+
+#[tauri::command]
+pub fn player_step_frame(back: bool, state: State<'_, AppState>) -> Result<(), String> {
+    let command = if back {
+        "frame-back-step"
+    } else {
+        "frame-step"
+    };
+    state.player.command(&[command])
+}
+
+#[tauri::command]
+pub fn player_step_chapter(step: i32, state: State<'_, AppState>) -> Result<(), String> {
+    state.player.command(&["add", "chapter", &step.to_string()])
+}
+
+/// Opens the next or previous video in the folder. Returns `false` at its end.
+#[tauri::command(async)]
+pub fn player_step_file(step: isize, state: State<'_, AppState>) -> Result<bool, String> {
+    let path = state.player.snapshot().path.ok_or("No video is open")?;
+    match folder::neighbour(std::path::Path::new(&path), step)? {
+        Some(next) => state.player.load_file(&next).map(|()| true),
+        None => Ok(false),
+    }
+}
+
+/// Saves the current frame in Pictures/VidP and returns the file's name.
+#[tauri::command(async)]
+pub fn player_screenshot(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let dir = app
+        .path()
+        .picture_dir()
+        .map_err(|e| e.to_string())?
+        .join("VidP");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let snap = state.player.snapshot();
+    let video = snap.filename.unwrap_or_default();
+    let stem = std::path::Path::new(&video)
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy();
+    // Milliseconds, so stepping through frames gives each its own file.
+    let time = (snap.time_pos.max(0.0) * 1000.0) as u64;
+    let name = format!("{stem} {}.{:03}s.png", time / 1000, time % 1000);
+    let path = dir.join(&name);
+    if !path.exists() {
+        state
+            .player
+            .command_sync(&["screenshot-to-file", &path.to_string_lossy(), "subtitles"])?;
+    }
+    Ok(name)
+}
+
+/// A small preview of the open video; see `Thumbnailer::frame` for the bytes.
+#[tauri::command(async)]
+pub fn thumbnail(
+    seconds: f64,
+    state: State<'_, AppState>,
+    thumbnails: State<'_, Thumbnailer>,
+) -> Result<tauri::ipc::Response, String> {
+    let snap = state.player.snapshot();
+    let path = snap.path.ok_or("No video is open")?;
+    let aspect = snap.video_width as f64 / snap.video_height as f64;
+    thumbnails
+        .frame(&path, aspect, seconds)
+        .map(tauri::ipc::Response::new)
+}
+
+#[tauri::command(async)]
+pub fn thumbnails_close(thumbnails: State<'_, Thumbnailer>) {
+    thumbnails.close();
+}
+
+#[tauri::command]
+pub fn toggle_mini_player(window: WebviewWindow) -> Result<bool, String> {
+    video::toggle_mini_player(&window)
+}
+
+#[tauri::command]
+pub fn toggle_float(window: WebviewWindow) -> Result<bool, String> {
+    let next = !window.is_always_on_top().map_err(|e| e.to_string())?;
+    window.set_always_on_top(next).map_err(|e| e.to_string())?;
+    Ok(next)
 }
 
 #[tauri::command]

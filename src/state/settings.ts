@@ -14,6 +14,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   scroll_volume: true,
   scroll_speed: 1,
   sub_scale: 1,
+  haptics: true,
   saveError: null,
   update: (patch) => {
     set({ ...patch, saveError: null });

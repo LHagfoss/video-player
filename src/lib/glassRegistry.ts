@@ -72,7 +72,7 @@ export function registerGlass(id: string, el: HTMLElement, radius: number, visib
   const prev = entries.get(id);
   const visibilityChanged = prev ? prev.visible !== visible : true;
   entries.set(id, { id, el, radius, visible });
-  scheduleGlassSync(visibilityChanged ? 280 : 0);
+  scheduleGlassSync(visibilityChanged ? 480 : 0);
 }
 
 export function unregisterGlass(id: string) {

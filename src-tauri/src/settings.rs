@@ -20,6 +20,8 @@ pub struct Settings {
     pub scroll_speed: f64,
     /// mpv `sub-scale`.
     pub sub_scale: f64,
+    /// Trackpad taps on hover, press and snap.
+    pub haptics: bool,
 }
 
 impl Default for Settings {
@@ -30,6 +32,7 @@ impl Default for Settings {
             scroll_volume: true,
             scroll_speed: 1.0,
             sub_scale: 1.0,
+            haptics: true,
         }
     }
 }

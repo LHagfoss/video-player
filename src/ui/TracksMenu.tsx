@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { setTrack, type Track, type TrackKind } from "../ipc/player";
 import { setSubDelay } from "../ipc/settings";
+import { abLoop, changeSpeed, screenshot, speedLabel } from "../lib/actions";
 import { describeTrack } from "../lib/tracks";
 import { usePlayerStore } from "../state/player";
 import { useUiStore } from "../state/ui";
@@ -83,6 +84,60 @@ function DelayItem() {
   );
 }
 
+function SpeedItem() {
+  const value = usePlayerStore((s) => s.speed);
+  const stepper: StepperProps = {
+    label: "Speed",
+    value,
+    min: 0.25,
+    max: 4,
+    step: 0.25,
+    format: speedLabel,
+    onChange: changeSpeed,
+  };
+  return (
+    <Menu.Item
+      aria-label={`Speed ${speedLabel(value)}, left and right arrows change it`}
+      onSelect={stayOpen}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") stepper.onChange(stepped(stepper, -1));
+        if (e.key === "ArrowRight") stepper.onChange(stepped(stepper, 1));
+      }}
+      className={`${ITEM} min-h-9 justify-between pr-1 pl-8`}
+    >
+      Speed
+      <Stepper {...stepper} tabIndex={-1} />
+    </Menu.Item>
+  );
+}
+
+function PlaybackItems() {
+  const [a, b] = usePlayerStore((s) => s.abLoop);
+  const loop = a === null ? "Set loop start" : b === null ? "Set loop end" : "Stop looping";
+  return (
+    <>
+      <Menu.Label className={HEADING}>Playback</Menu.Label>
+      <SpeedItem />
+      {[
+        { label: loop, key: "L", run: abLoop },
+        { label: "Screenshot", key: "S", run: screenshot },
+      ].map(({ label, key, run }) => (
+        <Menu.Item
+          key={key}
+          onSelect={(e) => {
+            stayOpen(e);
+            run();
+          }}
+          className={`${ITEM} justify-between pl-8`}
+        >
+          {label}
+          <span className="text-[11px] text-control/75">{key}</span>
+        </Menu.Item>
+      ))}
+    </>
+  );
+}
+
 const GAP = 8;
 
 /**
@@ -142,6 +197,8 @@ export default function TracksMenu({ children }: { children: ReactNode }) {
         >
           <Glass glassId="tracks" radius={15} visible={open} className="tracks-glass">
             <div className="tracks-scroll w-[288px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-1.5 text-[13px] text-control">
+              <PlaybackItems />
+              <Menu.Separator className="mx-2 my-1.5 h-px bg-fill" />
               <TrackList kind="audio" title="Audio" tracks={audio} />
               {audio.length === 0 ? (
                 <p className="px-2 pb-1.5 pl-8 text-control/75">No audio</p>
