@@ -46,6 +46,14 @@ body,
   animation: fade-up 240ms var(--ease-snappy) both;
 }
 
+/* Clamp the dragged panel to the window, including during resize. */
+.osc-panel {
+  width: min(500px, calc(100vw - 48px));
+  --osc-max-x: calc(50vw - min(250px, 50vw - 24px) - 12px);
+  translate: calc(-50% + clamp(calc(-1 * var(--osc-max-x)), var(--osc-x, 0px), var(--osc-max-x)))
+    clamp(calc(64px + 100% - 100vh), var(--osc-y, 0px), 16px);
+}
+
 /* Native range slider styled after RustCode's .rc-range */
 .rc-range {
   appearance: none;

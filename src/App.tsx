@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   seekRelative,
   setAspectRatio,
@@ -14,10 +14,10 @@ import { formatTimePadded } from "./lib/time";
 import { initPlayerBridge, usePlayerStore } from "./state/player";
 import { aspectRatioLabel, useUiStore } from "./state/ui";
 import { HudPill } from "./ui/HudPill";
-import { Osc } from "./ui/Osc";
 import { TopBar } from "./ui/TopBar";
 import { Welcome } from "./ui/Welcome";
 
+const Osc = lazy(() => import("./ui/Osc"));
 const IDLE_HIDE_MS = 2000;
 
 export function App() {
@@ -85,18 +85,19 @@ export function App() {
   // Keyboard shortcuts.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const player = usePlayerStore.getState();
       if (!player.hasFile) return;
 
       switch (e.key) {
         case " ": {
           e.preventDefault();
+          if (e.repeat) break;
           void togglePause()
             .then((nextPaused) => {
               showHud(
-                nextPaused ? "Pause" : "Resume",
-                `${formatTimePadded(player.timePos)} / ${formatTimePadded(player.duration)}`,
+                nextPaused ? "Pause" : player.eof ? "Replay" : "Resume",
+                `${formatTimePadded(player.eof ? 0 : player.timePos)} / ${formatTimePadded(player.duration)}`,
               );
             })
             .catch(() => {});
@@ -233,7 +234,9 @@ export function App() {
     >
       <TopBar />
       <HudPill />
-      <Osc />
+      <Suspense>
+        <Osc />
+      </Suspense>
     </main>
   );
 }

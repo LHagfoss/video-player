@@ -8,6 +8,7 @@ import {
   toggleMute,
   togglePause,
 } from "../ipc/player";
+import { scheduleGlassSync } from "../lib/glassRegistry";
 import { formatTimePadded } from "../lib/time";
 import { usePlayerStore } from "../state/player";
 import { aspectRatioLabel, useUiStore } from "../state/ui";
@@ -74,7 +75,10 @@ function PlayPauseGlyph({ paused }: { paused: boolean }) {
   if (paused) {
     return (
       <svg viewBox="0 0 28 28" className="size-[27px] fill-current" aria-hidden="true">
-        <path d="M8.5 5.4a1.3 1.3 0 0 1 1.98-1.1l13.2 8.6a1.3 1.3 0 0 1 0 2.2l-13.2 8.6a1.3 1.3 0 0 1-1.98-1.1V5.4Z" />
+        <path
+          transform="translate(-1 0)"
+          d="M8.5 5.4a1.3 1.3 0 0 1 1.98-1.1l13.2 8.6a1.3 1.3 0 0 1 0 2.2l-13.2 8.6a1.3 1.3 0 0 1-1.98-1.1V5.4Z"
+        />
       </svg>
     );
   }
@@ -86,11 +90,14 @@ function PlayPauseGlyph({ paused }: { paused: boolean }) {
   );
 }
 
-export function Osc() {
+const SNAP_DISTANCE = 16;
+
+export default function Osc() {
   const timePos = usePlayerStore((s) => s.timePos);
   const lastTimeSyncMs = usePlayerStore((s) => s.lastTimeSyncMs);
   const duration = usePlayerStore((s) => s.duration);
   const paused = usePlayerStore((s) => s.paused);
+  const eof = usePlayerStore((s) => s.eof);
   const volume = usePlayerStore((s) => s.volume);
   const muted = usePlayerStore((s) => s.muted);
   const setLocalTimePos = usePlayerStore((s) => s.setLocalTimePos);
@@ -105,6 +112,41 @@ export function Osc() {
   const showHud = useUiStore((s) => s.showHud);
 
   const seekTrackRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ startX: number; startY: number; x: number; y: number; moved: boolean }>(
+    null,
+  );
+  const movePanel = (x: number, y: number) => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    panel.style.setProperty("--osc-x", `${x}px`);
+    panel.style.setProperty("--osc-y", `${y}px`);
+    scheduleGlassSync();
+  };
+
+  const startMove = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX - rect.left - rect.width / 2,
+      y: e.clientY - rect.bottom,
+      moved: false,
+    };
+  };
+
+  const move = (e: PointerEvent<HTMLButtonElement>) => {
+    const start = drag.current;
+    if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    if (!start.moved && Math.hypot(e.clientX - start.startX, e.clientY - start.startY) < 4) return;
+    start.moved = true;
+    const x = e.clientX - start.x - window.innerWidth / 2;
+    const y = e.clientY - start.y - window.innerHeight + 24;
+    movePanel(Math.abs(x) <= SNAP_DISTANCE ? 0 : x, Math.abs(y) <= SNAP_DISTANCE ? 0 : y);
+  };
 
   const [displayTime, setDisplayTime] = useState(timePos);
   const [scrubbing, setScrubbing] = useState(false);
@@ -175,8 +217,8 @@ export function Osc() {
     try {
       const nextPaused = await togglePause();
       showHud(
-        nextPaused ? "Pause" : "Resume",
-        `${formatTimePadded(displayTime)} / ${formatTimePadded(duration)}`,
+        nextPaused ? "Pause" : eof ? "Replay" : "Resume",
+        `${formatTimePadded(eof ? 0 : displayTime)} / ${formatTimePadded(duration)}`,
       );
     } catch {
       // Ignore outside Tauri.
@@ -207,11 +249,7 @@ export function Osc() {
     : formatTimePadded(duration);
 
   return (
-    <div
-      className={`fixed inset-x-0 bottom-6 z-20 flex justify-center px-6 ${
-        visible ? "pointer-events-auto" : "pointer-events-none"
-      }`}
-    >
+    <div ref={panelRef} className="osc-panel pointer-events-none fixed bottom-6 left-1/2 z-20">
       <Glass
         glassId="osc"
         radius={15}
@@ -221,10 +259,28 @@ export function Osc() {
           setHovering(false);
           setHoverTime(null);
         }}
-        className={`@container w-full max-w-[500px] px-3.5 pt-2.5 pb-2 transition-opacity duration-200 ease-[var(--ease-snappy)] @sm:px-4 ${
-          visible ? "opacity-100" : "opacity-0"
+        inert={!visible}
+        className={`@container relative w-full px-3.5 pt-3.5 pb-2 transition-opacity duration-200 ease-[var(--ease-snappy)] @sm:px-4 ${
+          visible ? "pointer-events-auto opacity-100" : "opacity-0"
         }`}
       >
+        <button
+          type="button"
+          aria-label="Reset playback controls position"
+          title="Drag to move controls. Click to reset."
+          onPointerDown={startMove}
+          onPointerMove={move}
+          onMouseDown={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            if (e.key === " ") e.stopPropagation();
+          }}
+          onClick={(e) => {
+            if (e.detail === 0 || !drag.current?.moved) movePanel(0, 0);
+          }}
+          className="group absolute top-0 left-1/2 flex h-3.5 w-20 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-md active:cursor-grabbing"
+        >
+          <span className="h-[3px] w-7 rounded-full bg-track group-hover:bg-track-fill group-focus-visible:bg-track-fill" />
+        </button>
         {/* Top row: Volume | Transport | Utility */}
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 @sm:gap-3">
           {/* Volume */}
@@ -268,10 +324,10 @@ export function Osc() {
             <button
               type="button"
               onClick={handleTogglePlay}
-              aria-label={paused ? "Play" : "Pause"}
+              aria-label={eof ? "Replay" : paused ? "Play" : "Pause"}
               className={`${CHROME_BTN} size-9 rounded-lg`}
             >
-              <PlayPauseGlyph paused={paused} />
+              <PlayPauseGlyph paused={paused || eof} />
             </button>
             <button
               type="button"
