@@ -76,7 +76,7 @@ export const useUiStore = create<UiStore>((set, get) => ({
       set((s) => (s.hud && s.hud.id === id ? { hud: { ...s.hud, visible: false } } : s));
       hudClearTimer = setTimeout(() => {
         set((s) => (s.hud && s.hud.id === id ? { hud: null } : s));
-      }, 260);
+      }, 300);
     }, 1100);
   },
 

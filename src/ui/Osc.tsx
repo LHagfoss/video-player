@@ -291,8 +291,8 @@ export default function Osc() {
           setHoverTime(null);
         }}
         inert={!visible}
-        className={`@container relative w-full px-3.5 pt-3.5 pb-2 transition-opacity duration-200 ease-[var(--ease-snappy)] @sm:px-4 ${
-          visible ? "pointer-events-auto opacity-100" : "opacity-0"
+        className={`@container relative w-full panel-motion panel-osc px-3.5 pt-3.5 pb-2 @sm:px-4 ${
+          visible ? "pointer-events-auto" : ""
         }`}
       >
         <button

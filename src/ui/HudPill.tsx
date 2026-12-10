@@ -11,9 +11,7 @@ export function HudPill() {
         glassId="hud"
         radius={16}
         visible={hud.visible}
-        className={`min-w-[144px] px-4 py-2.5 transition-opacity duration-200 ease-[var(--ease-snappy)] ${
-          hud.visible ? "opacity-100" : "opacity-0"
-        }`}
+        className="panel-motion panel-hud min-w-[144px] px-4 py-2.5"
       >
         <div className="text-[22px] font-medium leading-[1.15] tracking-[-0.02em] text-control-hover/90">
           {hud.title}

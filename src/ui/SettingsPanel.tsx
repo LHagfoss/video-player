@@ -129,8 +129,8 @@ export default function SettingsPanel() {
       onKeyDown={(e) => {
         if (e.key !== "Escape") e.stopPropagation();
       }}
-      className={`fixed top-12 right-4 z-30 w-[312px] transition-opacity duration-200 ease-[var(--ease-snappy)] starting:opacity-0 ${
-        open ? "opacity-100" : "pointer-events-none opacity-0"
+      className={`fixed top-12 right-4 z-30 panel-motion panel-settings w-[312px] ${
+        open ? "" : "pointer-events-none"
       } ${hasFile ? "" : "ring-1 ring-fill-strong ring-inset"}`}
     >
       <div

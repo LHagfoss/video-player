@@ -44,6 +44,7 @@ export function Glass({
   return (
     <div
       ref={ref}
+      data-visible={visible}
       className={`bg-glass-tint shadow-[0_14px_38px_rgba(0,0,0,0.42)] ${className}`}
       style={{ borderRadius: `${radius}px`, ...style }}
       {...rest}

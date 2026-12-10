@@ -1,5 +1,6 @@
 #![allow(deprecated)]
 
+use super::frame_timing;
 use crate::player::Player;
 use crate::player::ffi;
 use crate::timing::TimingRecorder;
@@ -8,11 +9,11 @@ use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass, define_class, msg_send};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSAutoresizingMaskOptions,
-    NSColor, NSCursor, NSView, NSWindow, NSWindowButton, NSWindowOrderingMode,
+    NSColor, NSCursor, NSView, NSWindow, NSWindowOrderingMode,
 };
 use objc2_core_foundation::CFTimeInterval;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
-use objc2_quartz_core::{CALayer, CAOpenGLLayer, CATransaction};
+use objc2_quartz_core::{CALayer, CAOpenGLLayer};
 use std::cell::Cell;
 use std::ffi::{CString, c_char, c_int, c_uint, c_void};
 use std::ptr;
@@ -57,12 +58,6 @@ unsafe extern "C" {
     fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 
-    static _dispatch_main_q: c_void;
-    fn dispatch_async_f(
-        queue: *const c_void,
-        context: *mut c_void,
-        work: unsafe extern "C" fn(*mut c_void),
-    );
 }
 
 thread_local! {
@@ -95,6 +90,22 @@ struct RenderState {
     first_frame_marked: AtomicBool,
 }
 
+/// Waits for the next frame's display time without blocking the main thread,
+/// which would stall every animation and click for as long as video plays.
+unsafe extern "C" fn main_thread_update(ctx: *mut c_void) {
+    if ctx.is_null() {
+        return;
+    }
+    let state = unsafe { &*ctx.cast::<RenderState>() };
+    let render_ctx = *state.render_ctx.lock().unwrap() as *mut ffi::mpv_render_context;
+    let wait = unsafe { frame_timing::until_next_frame(render_ctx, state.player.raw_handle()) };
+    if wait.is_zero() {
+        unsafe { main_thread_redraw(ctx) };
+    } else {
+        unsafe { frame_timing::on_main_after(wait, ctx, main_thread_redraw) };
+    }
+}
+
 unsafe extern "C" fn main_thread_redraw(ctx: *mut c_void) {
     if ctx.is_null() {
         return;
@@ -124,7 +135,7 @@ unsafe extern "C" fn mpv_update_callback(cb_ctx: *mut c_void) {
         };
         let raw = Arc::into_raw(cloned) as *mut c_void;
         unsafe {
-            dispatch_async_f(&raw const _dispatch_main_q, raw, main_thread_redraw);
+            frame_timing::on_main(raw, main_thread_update);
         }
     }
 }
@@ -333,6 +344,8 @@ define_class!(
                 internal_format: 0,
             };
             let mut flip_y: c_int = 1;
+            // `main_thread_update` already waited.
+            let mut block: c_int = 0;
             let mut params = [
                 ffi::mpv_render_param {
                     r#type: ffi::MPV_RENDER_PARAM_OPENGL_FBO,
@@ -341,6 +354,10 @@ define_class!(
                 ffi::mpv_render_param {
                     r#type: ffi::MPV_RENDER_PARAM_FLIP_Y,
                     data: (&raw mut flip_y).cast::<c_void>(),
+                },
+                ffi::mpv_render_param {
+                    r#type: ffi::MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME,
+                    data: (&raw mut block).cast::<c_void>(),
                 },
                 ffi::mpv_render_param {
                     r#type: ffi::MPV_RENDER_PARAM_INVALID,
@@ -499,28 +516,6 @@ pub fn request_redraw(window: &WebviewWindow) {
     } else {
         let _ = window.run_on_main_thread(redraw);
     }
-}
-
-pub fn set_chrome_visible(window: &WebviewWindow, visible: bool) {
-    let Ok(ns_window_ptr) = window.ns_window().map(|p| p as usize) else {
-        return;
-    };
-    let _ = window.run_on_main_thread(move || {
-        let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
-        let alpha = if visible { 1.0_f64 } else { 0.0_f64 };
-        CATransaction::begin();
-        for kind in [
-            NSWindowButton::CloseButton,
-            NSWindowButton::MiniaturizeButton,
-            NSWindowButton::ZoomButton,
-        ] {
-            if let Some(btn) = ns_window.standardWindowButton(kind) {
-                btn.setAlphaValue(alpha);
-                btn.setHidden(!visible);
-            }
-        }
-        CATransaction::commit();
-    });
 }
 
 pub fn set_cursor_visible(window: &WebviewWindow, visible: bool) {

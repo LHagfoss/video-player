@@ -1,9 +1,13 @@
 #[cfg(target_os = "macos")]
+mod frame_timing;
+#[cfg(target_os = "macos")]
 mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 mod pinch;
+#[cfg(target_os = "macos")]
+mod window_buttons;
 
 use crate::player::Player;
 use crate::timing::TimingRecorder;
@@ -54,7 +58,7 @@ pub fn request_redraw(window: &WebviewWindow) {
 pub fn set_chrome_visible(window: &WebviewWindow, visible: bool) {
     #[cfg(target_os = "macos")]
     {
-        macos::set_chrome_visible(window, visible);
+        window_buttons::set_visible(window, visible);
     }
     #[cfg(not(target_os = "macos"))]
     {

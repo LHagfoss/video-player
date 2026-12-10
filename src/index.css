@@ -46,6 +46,41 @@ body,
   animation: fade-up 240ms var(--ease-snappy) both;
 }
 
+/* Panels over the video: quick in, a little slower out so the dismissal reads.
+   The native blur follows opacity and transform (src/lib/glassRegistry.ts),
+   which samples for GLASS_ANIMATE_MS; keep both durations below that. */
+@layer components {
+  .panel-motion {
+    transition:
+      opacity 160ms var(--ease-snappy),
+      transform 200ms var(--ease-snappy);
+  }
+  .panel-motion[data-visible="false"] {
+    opacity: 0;
+    transform: var(--panel-away);
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  @starting-style {
+    .panel-motion {
+      opacity: 0;
+      transform: var(--panel-away);
+    }
+  }
+}
+.panel-osc {
+  --panel-away: translateY(14px) scale(0.97);
+  transform-origin: bottom;
+}
+.panel-hud {
+  --panel-away: translateY(-6px) scale(0.97);
+  transform-origin: top left;
+}
+.panel-settings {
+  --panel-away: translateY(-8px) scale(0.97);
+  transform-origin: top right;
+}
+
 /* Clamp the dragged panel to the window, including during resize. */
 .osc-panel {
   width: min(500px, calc(100vw - 48px));
