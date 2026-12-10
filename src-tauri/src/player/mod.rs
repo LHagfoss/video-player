@@ -83,7 +83,9 @@ impl Player {
         (((v >> 16) & 0xffff) as u32, (v & 0xffff) as u32)
     }
 
-    pub fn new(app: AppHandle, timing: Arc<TimingRecorder>) -> Result<Arc<Self>, String> {
+    /// Starts mpv. Needs no window, so it can run before there is one; events
+    /// queue up until `start_events`.
+    pub fn new() -> Result<Arc<Self>, String> {
         unsafe {
             // libmpv requires LC_NUMERIC=C on POSIX.
             let c_locale = CString::new("C").unwrap();
@@ -148,13 +150,20 @@ impl Player {
             pending_subtitles: Mutex::new(Vec::new()),
         });
 
-        let event_player = Arc::clone(&player);
+        Ok(player)
+    }
+
+    pub fn start_events(
+        self: &Arc<Self>,
+        app: AppHandle,
+        timing: Arc<TimingRecorder>,
+    ) -> Result<(), String> {
+        let player = Arc::clone(self);
         thread::Builder::new()
             .name("mpv-events".into())
-            .spawn(move || events::run_event_loop(&event_player, &app, &timing))
+            .spawn(move || events::run_event_loop(&player, &app, &timing))
             .map_err(|e| format!("failed to spawn mpv event thread: {e}"))?;
-
-        Ok(player)
+        Ok(())
     }
 
     pub fn raw_handle(&self) -> *mut ffi::mpv_handle {

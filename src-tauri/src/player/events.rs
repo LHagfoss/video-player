@@ -154,6 +154,11 @@ pub(super) fn run_event_loop(player: &Player, app: &AppHandle, timing: &Arc<Timi
                     }
                     7 => {
                         let s = read_c_string(prop.data);
+                        // The title bar hides it, but Mission Control and the Window
+                        // menu show it.
+                        if let (Some(name), Some(win)) = (&s, app.get_webview_window("main")) {
+                            let _ = win.set_title(name);
+                        }
                         state.lock().unwrap().filename = s;
                     }
                     8 => {
