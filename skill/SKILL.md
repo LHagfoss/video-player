@@ -1,4 +1,5 @@
 ---
+
 name: vidp
 description: Control and inspect the VidP video player from the command line. Use to open videos, play, pause, seek, pick audio or subtitle tracks, take screenshots, or check what VidP is doing.
 ---
@@ -24,12 +25,12 @@ vidp bench <file> --json            # cold-start timings, then quits
 vidp doctor --json                  # versions, GPU, decoding, control socket
 ```
 
-| Exit code | Meaning |
-|-----------|---------|
-| 0 | done |
-| 1 | wrong arguments |
-| 2 | VidP is not running, or no such file |
-| 3 | VidP or mpv refused, such as `no video is open` |
+| Exit code | Meaning                                         |
+| --------- | ----------------------------------------------- |
+| 0         | done                                            |
+| 1         | wrong arguments                                 |
+| 2         | VidP is not running, or no such file            |
+| 3         | VidP or mpv refused, such as `no video is open` |
 
 With `--json`, a failure prints `{"ok": false, "error": "...", "code": 2}`.
 Commands other than `status` print `{"ok": true}`, plus `path` for the two
@@ -39,18 +40,44 @@ shots and `paused` for `toggle`.
 
 ```json
 {
-  "path": "/videos/a.mkv", "filename": "a.mkv", "error": null,
-  "time_pos": 12.5, "duration": 5400.0,
-  "paused": false, "seeking": false, "eof": false,
-  "volume": 100.0, "muted": false, "sub_delay": 0.0, "hwdec": "videotoolbox",
+  "path": "/videos/a.mkv",
+  "filename": "a.mkv",
+  "error": null,
+  "time_pos": 12.5,
+  "duration": 5400.0,
+  "paused": false,
+  "seeking": false,
+  "eof": false,
+  "volume": 100.0,
+  "muted": false,
+  "sub_delay": 0.0,
+  "hwdec": "videotoolbox",
   "video": { "width": 1920, "height": 1080 },
   "tracks": [
-    { "kind": "audio", "id": 1, "lang": "eng", "title": null, "codec": "aac",
-      "channels": 6, "selected": true, "forced": false, "external": false }
+    {
+      "kind": "audio",
+      "id": 1,
+      "lang": "eng",
+      "title": null,
+      "codec": "aac",
+      "channels": 6,
+      "selected": true,
+      "forced": false,
+      "external": false
+    }
   ],
-  "window": { "x": 0, "y": 30, "width": 1280, "height": 720, "scale": 2,
-              "visible": true, "focused": false, "fullscreen": false },
-  "version": "0.1.8", "pid": 4242
+  "window": {
+    "x": 0,
+    "y": 30,
+    "width": 1280,
+    "height": 720,
+    "scale": 2,
+    "visible": true,
+    "focused": false,
+    "fullscreen": false
+  },
+  "version": "0.1.8",
+  "pid": 4242
 }
 ```
 
