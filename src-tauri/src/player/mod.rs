@@ -166,6 +166,8 @@ impl Player {
             ("osc", "no"),
             ("osd-level", "0"),
             ("audio-display", "no"),
+            // Subtitle delay fixes one file; don't carry it into the next.
+            ("reset-on-next-file", "sub-delay"),
             ("terminal", "no"),
         ];
 
@@ -369,6 +371,14 @@ impl Player {
         let err =
             unsafe { ffi::mpv_set_property_string(self.handle.0, name.as_ptr(), val.as_ptr()) };
         check_err(err, "set video-aspect-override")
+    }
+
+    pub fn set_sub_scale(&self, scale: f64) -> Result<(), String> {
+        self.command(&["set", "sub-scale", &format!("{scale:.2}")])
+    }
+
+    pub fn set_sub_delay(&self, seconds: f64) -> Result<(), String> {
+        self.command(&["set", "sub-delay", &format!("{seconds:.2}")])
     }
 
     pub fn command(&self, args: &[&str]) -> Result<(), String> {

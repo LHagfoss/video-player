@@ -1,6 +1,8 @@
+use crate::default_player;
 use crate::glass::{self, GlassRect};
 use crate::open_panel;
 use crate::player::{Player, PlayerSnapshot};
+use crate::settings::{Settings, SettingsStore};
 use crate::timing::{StartupTimings, TimingRecorder};
 use crate::video;
 use std::path::PathBuf;
@@ -149,6 +151,41 @@ fn parse_aspect_ratio(s: &str) -> Option<(f64, f64)> {
     } else {
         None
     }
+}
+
+/// Event that opens the settings panel (app menu > Settings…, Cmd+,).
+pub const SETTINGS_EVENT_NAME: &str = "ui:settings";
+
+#[tauri::command]
+pub fn settings_get(store: State<'_, SettingsStore>) -> Settings {
+    store.get()
+}
+
+/// Applies and saves. Returns the values after clamping.
+#[tauri::command]
+pub fn settings_set(
+    settings: Settings,
+    store: State<'_, SettingsStore>,
+    state: State<'_, AppState>,
+) -> Result<Settings, String> {
+    let result = store.set(settings);
+    state.player.set_sub_scale(store.get().sub_scale)?;
+    result
+}
+
+#[tauri::command]
+pub fn player_set_sub_delay(seconds: f64, state: State<'_, AppState>) -> Result<(), String> {
+    state.player.set_sub_delay(seconds)
+}
+
+#[tauri::command]
+pub fn is_default_player(app: AppHandle) -> bool {
+    default_player::is_default(&app.config().identifier)
+}
+
+#[tauri::command]
+pub fn make_default_player(app: AppHandle) -> Result<(), String> {
+    default_player::make_default(&app.config().identifier)
 }
 
 #[tauri::command]

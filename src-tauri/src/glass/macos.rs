@@ -128,6 +128,11 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
                             NSAutoresizingMaskOptions::ViewMaxXMargin
                                 | NSAutoresizingMaskOptions::ViewMinYMargin
                         }
+                        // Anchored to top-right.
+                        "settings" => {
+                            NSAutoresizingMaskOptions::ViewMinXMargin
+                                | NSAutoresizingMaskOptions::ViewMinYMargin
+                        }
                         _ => NSAutoresizingMaskOptions::ViewNotSizable,
                     };
                     v.setAutoresizingMask(mask);

@@ -20,6 +20,8 @@ interface PlayerStore {
   videoWidth: number;
   videoHeight: number;
   hasFile: boolean;
+  /** Seconds; mpv resets it on every new file. */
+  subDelay: number;
   applySnapshot: (snap: PlayerSnapshot) => void;
   applyEvent: (ev: PlayerEvent) => void;
   setLocalTimePos: (timePos: number) => void;
@@ -39,6 +41,7 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
   videoWidth: 0,
   videoHeight: 0,
   hasFile: false,
+  subDelay: 0,
 
   applySnapshot: (snap) =>
     set({
@@ -82,6 +85,7 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
           path: ev.path,
           filename: ev.filename,
           eof: false,
+          subDelay: 0,
           lastTimeSyncMs: performance.now(),
         });
         break;

@@ -103,13 +103,15 @@ export default function Osc() {
   const setLocalTimePos = usePlayerStore((s) => s.setLocalTimePos);
   const setLocalVolume = usePlayerStore((s) => s.setLocalVolume);
 
-  const visible = useUiStore((s) => s.chromeVisible);
+  // Settings can overlap the bar, and its controls would show through the glass.
+  const visible = useUiStore((s) => s.chromeVisible && !s.settingsOpen);
   const showRemaining = useUiStore((s) => s.showRemaining);
   const toggleShowRemaining = useUiStore((s) => s.toggleShowRemaining);
   const aspectRatio = useUiStore((s) => s.aspectRatio);
   const cycleAspectRatio = useUiStore((s) => s.cycleAspectRatio);
   const setHovering = useUiStore((s) => s.setHoveringChrome);
   const showHud = useUiStore((s) => s.showHud);
+  const setSettingsOpen = useUiStore((s) => s.setSettingsOpen);
 
   const seekTrackRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -360,7 +362,7 @@ export default function Osc() {
             </button>
             <button
               type="button"
-              onClick={() => showHud("Picture in Picture", "Coming in M3")}
+              onClick={() => showHud("Picture in Picture", "Coming soon")}
               aria-label="Picture in Picture"
               className={`${CHROME_BTN} h-7 w-[28px]`}
             >
@@ -368,7 +370,7 @@ export default function Osc() {
             </button>
             <button
               type="button"
-              onClick={() => showHud("Tracks", "Audio & subtitles in M3")}
+              onClick={() => showHud("Tracks", "Coming soon")}
               aria-label="Tracks and subtitles"
               className={`${CHROME_BTN} h-7 w-[28px]`}
             >
@@ -376,7 +378,7 @@ export default function Osc() {
             </button>
             <button
               type="button"
-              onClick={() => showHud("Settings", "Coming in M3")}
+              onClick={() => setSettingsOpen(true)}
               aria-label="Settings"
               className={`${CHROME_BTN} h-7 w-[28px]`}
             >
