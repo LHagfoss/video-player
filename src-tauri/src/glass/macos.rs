@@ -117,8 +117,9 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
                     v.setState(NSVisualEffectState::Active);
                     v.setWantsLayer(true);
                     let mask = match rect.id.as_str() {
-                        // Centered horizontally, anchored to bottom (AppKit non-flipped Y).
-                        "osc" => {
+                        // Keeps its distance to the horizontal center and the bottom
+                        // (AppKit non-flipped Y). The tracks menu hangs on the OSC.
+                        "osc" | "tracks" => {
                             NSAutoresizingMaskOptions::ViewMinXMargin
                                 | NSAutoresizingMaskOptions::ViewMaxXMargin
                                 | NSAutoresizingMaskOptions::ViewMaxYMargin
@@ -148,15 +149,19 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
                 // Compute native frame anchored to the live container size so async WKWebView
                 // layout updates never fight NSAutoresizingMask during window resize.
                 let (ns_x, ns_y) = match rect.id.as_str() {
-                    "osc" => {
+                    "osc" | "tracks" => {
+                        let ref_w = if rect.viewport_w > 0.5 {
+                            rect.viewport_w
+                        } else {
+                            container_w
+                        };
                         let ref_h = if rect.viewport_h > 0.5 {
                             rect.viewport_h
                         } else {
                             container_h
                         };
                         let bottom_inset = (ref_h - rect.y - rect.height).max(0.0);
-                        let centered_x = ((container_w - rect.width) * 0.5).max(0.0);
-                        (centered_x, bottom_inset)
+                        (rect.x + (container_w - ref_w) * 0.5, bottom_inset)
                     }
                     _ => (rect.x, container_h - rect.y - rect.height),
                 };

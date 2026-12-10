@@ -5,6 +5,7 @@ import {
   notifyUiReady,
   type PlayerEvent,
   type PlayerSnapshot,
+  type Track,
 } from "../ipc/player";
 
 interface PlayerStore {
@@ -20,6 +21,8 @@ interface PlayerStore {
   videoWidth: number;
   videoHeight: number;
   hasFile: boolean;
+  /** Audio and subtitle tracks. */
+  tracks: Track[];
   /** Seconds; mpv resets it on every new file. */
   subDelay: number;
   applySnapshot: (snap: PlayerSnapshot) => void;
@@ -41,6 +44,7 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
   videoWidth: 0,
   videoHeight: 0,
   hasFile: false,
+  tracks: [],
   subDelay: 0,
 
   applySnapshot: (snap) =>
@@ -57,6 +61,8 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
       videoWidth: snap.video_width,
       videoHeight: snap.video_height,
       hasFile: snap.has_file,
+      tracks: snap.tracks,
+      subDelay: snap.sub_delay,
     }),
 
   applyEvent: (ev) => {
@@ -91,6 +97,12 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
         break;
       case "video_size":
         set({ videoWidth: ev.width, videoHeight: ev.height });
+        break;
+      case "tracks":
+        set({ tracks: ev.value });
+        break;
+      case "sub_delay":
+        set({ subDelay: ev.value });
         break;
       case "ended":
         break;

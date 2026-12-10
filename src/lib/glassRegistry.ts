@@ -16,6 +16,7 @@ function flush() {
   scheduledRaf = 0;
   const rects: GlassRect[] = [];
 
+  const viewportW = window.innerWidth;
   const viewportH = window.innerHeight;
   for (const entry of entries.values()) {
     const domRect = entry.el.getBoundingClientRect();
@@ -31,6 +32,7 @@ function flush() {
         height: Math.round(domRect.height * 10) / 10,
         radius: entry.radius,
         opacity: Math.round(opacity * 1000) / 1000,
+        viewport_w: Math.round(viewportW * 10) / 10,
         viewport_h: Math.round(viewportH * 10) / 10,
       });
     }
@@ -80,5 +82,13 @@ export function unregisterGlass(id: string) {
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("resize", () => syncGlassNow(), { passive: true });
+  window.addEventListener(
+    "resize",
+    () => {
+      syncGlassNow();
+      // Popovers move a frame or two after the resize.
+      scheduleGlassSync(120);
+    },
+    { passive: true },
+  );
 }

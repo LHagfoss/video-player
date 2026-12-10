@@ -25,6 +25,8 @@ interface UiStore {
   hud: HudState | null;
   /** `null` until first opened, so the lazy panel isn't fetched before then. */
   settingsOpen: boolean | null;
+  /** `null` until first opened, like `settingsOpen`. */
+  tracksOpen: boolean | null;
   /** Last failed Open attempt, shown on the welcome screen. */
   openError: string | null;
   setChromeVisible: (visible: boolean) => void;
@@ -34,6 +36,7 @@ interface UiStore {
   showHud: (title: string, subtitle: string) => void;
   hideHud: () => void;
   setSettingsOpen: (open: boolean) => void;
+  setTracksOpen: (open: boolean) => void;
   openVideo: () => Promise<void>;
 }
 
@@ -49,6 +52,7 @@ export const useUiStore = create<UiStore>((set, get) => ({
   aspectRatio: "auto",
   hud: null,
   settingsOpen: null,
+  tracksOpen: null,
   openError: null,
 
   setChromeVisible: (visible) => set({ chromeVisible: visible }),
@@ -83,7 +87,13 @@ export const useUiStore = create<UiStore>((set, get) => ({
   },
 
   // The hidden bar may never get its mouseleave, so clear the hover here.
-  setSettingsOpen: (open) => set({ settingsOpen: open, hoveringChrome: false }),
+  setSettingsOpen: (open) =>
+    set((s) => ({
+      settingsOpen: open,
+      tracksOpen: s.tracksOpen === null ? null : false,
+      hoveringChrome: false,
+    })),
+  setTracksOpen: (open) => set({ tracksOpen: open }),
 
   openVideo: async () => {
     if (openInFlight) return;

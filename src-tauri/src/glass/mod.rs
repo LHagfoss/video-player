@@ -15,6 +15,8 @@ pub struct GlassRect {
     #[serde(default = "default_opacity")]
     pub opacity: f64,
     #[serde(default)]
+    pub viewport_w: f64,
+    #[serde(default)]
     pub viewport_h: f64,
 }
 

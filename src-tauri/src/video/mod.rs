@@ -1,4 +1,6 @@
 #[cfg(target_os = "macos")]
+mod gpu;
+#[cfg(target_os = "macos")]
 mod macos;
 
 use crate::player::Player;
@@ -64,5 +66,17 @@ pub fn set_window_aspect_ratio(window: &WebviewWindow, width: f64, height: f64, 
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (window, width, height, resize);
+    }
+}
+
+/// The GPU's name, when the platform tells us.
+pub fn gpu_name() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        gpu::name()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
     }
 }

@@ -54,6 +54,47 @@ body,
     clamp(calc(64px + 100% - 100vh), var(--osc-y, 0px), 16px);
 }
 
+/* The menu scales from its button while its glass fades. Both run equally long,
+   so Radix keeps the menu mounted until the native blur is gone too. */
+@keyframes menu-in {
+  from {
+    transform: scale(0.96) translateY(4px);
+  }
+}
+@keyframes menu-out {
+  to {
+    transform: scale(0.98);
+  }
+}
+@keyframes glass-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes glass-out {
+  to {
+    opacity: 0;
+  }
+}
+.tracks-menu {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+.tracks-scroll {
+  max-height: min(380px, var(--radix-dropdown-menu-content-available-height));
+}
+.tracks-menu[data-state="open"] {
+  animation: menu-in 180ms var(--ease-snappy);
+}
+.tracks-menu[data-state="open"] .tracks-glass {
+  animation: glass-in 180ms var(--ease-snappy);
+}
+.tracks-menu[data-state="closed"] {
+  animation: menu-out 120ms ease-out forwards;
+}
+.tracks-menu[data-state="closed"] .tracks-glass {
+  animation: glass-out 120ms ease-out forwards;
+}
+
 /* Native range slider styled after RustCode's .rc-range */
 .rc-range {
   appearance: none;
@@ -95,8 +136,9 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up {
-    animation: none;
+  .animate-fade-up,
+  .tracks-menu[data-state] {
+    animation-name: none;
   }
 
   *,

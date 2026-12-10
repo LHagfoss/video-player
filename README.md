@@ -14,6 +14,7 @@ Installs `VidP.app` (libmpv bundled) and the `vidp` CLI. macOS on Apple Silicon 
 
 ```sh
 vidp movie.mkv            # open a file
+vidp ctl status --json    # control the running player; see `vidp --help`
 vidp bench <file> --json  # measure startup
 vidp doctor               # check the setup
 ```
@@ -25,4 +26,7 @@ Needs [bun](https://bun.sh), Rust and libmpv (`brew install mpv` or `pacman -S m
 ```sh
 bun install
 bun run tauri dev
+bun run smoke             # drive a real window end to end, after a build
 ```
+
+For agents, [`skill/SKILL.md`](skill/SKILL.md) covers the command line.
