@@ -8,11 +8,11 @@ use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass, define_class, msg_send};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSAutoresizingMaskOptions,
-    NSColor, NSCursor, NSView, NSWindow, NSWindowButton, NSWindowOrderingMode,
+    NSColor, NSCursor, NSView, NSWindow, NSWindowOrderingMode,
 };
 use objc2_core_foundation::CFTimeInterval;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
-use objc2_quartz_core::{CALayer, CAOpenGLLayer, CATransaction};
+use objc2_quartz_core::{CALayer, CAOpenGLLayer};
 use std::cell::Cell;
 use std::ffi::{CString, c_char, c_int, c_uint, c_void};
 use std::ptr;
@@ -506,28 +506,6 @@ pub fn request_redraw(window: &WebviewWindow) {
     } else {
         let _ = window.run_on_main_thread(redraw);
     }
-}
-
-pub fn set_chrome_visible(window: &WebviewWindow, visible: bool) {
-    let Ok(ns_window_ptr) = window.ns_window().map(|p| p as usize) else {
-        return;
-    };
-    let _ = window.run_on_main_thread(move || {
-        let ns_window = unsafe { &*(ns_window_ptr as *const NSWindow) };
-        let alpha = if visible { 1.0_f64 } else { 0.0_f64 };
-        CATransaction::begin();
-        for kind in [
-            NSWindowButton::CloseButton,
-            NSWindowButton::MiniaturizeButton,
-            NSWindowButton::ZoomButton,
-        ] {
-            if let Some(btn) = ns_window.standardWindowButton(kind) {
-                btn.setAlphaValue(alpha);
-                btn.setHidden(!visible);
-            }
-        }
-        CATransaction::commit();
-    });
 }
 
 pub fn set_cursor_visible(window: &WebviewWindow, visible: bool) {

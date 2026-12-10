@@ -127,12 +127,13 @@ body,
   .hud-hidden,
   .settings-hidden {
     opacity: 0;
-    transition-duration: 220ms;
-    transition-timing-function: var(--ease-snappy);
+    /* Eases in, so the dismissal reads instead of blinking out. */
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
   }
   .osc-hidden {
-    translate: 0 10px;
-    scale: 0.985;
+    translate: 0 14px;
+    scale: 0.97;
   }
   .hud-glass {
     transform-origin: top left;
