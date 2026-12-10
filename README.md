@@ -5,7 +5,7 @@ A clean, fast video player for macOS and Linux, built on libmpv and Tauri.
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/LHagfoss/video-player/main/scripts/install.sh | bash
+curl -fsSL https://vidp.lhagfoss.com/install | bash
 ```
 
 Installs `VidP.app` (libmpv bundled) and the `vidp` CLI. macOS on Apple Silicon for now; Linux builds are coming, so build from source until then.

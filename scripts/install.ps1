@@ -1,8 +1,8 @@
 # video-player installer for Windows
 #
 # Usage:
-#   irm https://raw.githubusercontent.com/LHagfoss/video-player/main/scripts/install.ps1 | iex
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LHagfoss/video-player/main/scripts/install.ps1))) -Version 0.1.0
+#   irm https://vidp.lhagfoss.com/install.ps1 | iex
+#   & ([scriptblock]::Create((irm https://vidp.lhagfoss.com/install.ps1))) -Version 0.1.0
 #
 # Options:
 #   -Version 0.1.0   Install a specific release (or $env:VIDEO_PLAYER_VERSION)
