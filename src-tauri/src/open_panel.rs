@@ -9,6 +9,10 @@ use tauri::WebviewWindow;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const MENU_OPEN_ID: &str = "open_video";
 
+/// Menu id of the app menu's Settings… (Cmd+,).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub const MENU_SETTINGS_ID: &str = "settings";
+
 /// Shows the picker and loads the pick into `player`. Blocks; call it off the
 /// main thread. Returns `false` when the user cancels.
 pub fn open_and_load(window: &WebviewWindow, player: &Player) -> Result<bool, String> {
@@ -18,14 +22,28 @@ pub fn open_and_load(window: &WebviewWindow, player: &Player) -> Result<bool, St
     }
 }
 
-/// Adds File › Open… (Cmd+O) to Tauri's default macOS menu, so the shortcut
-/// works natively whatever has focus.
+/// Adds File › Open… (Cmd+O) and Settings… (Cmd+,) to Tauri's default macOS
+/// menu, so the shortcuts work natively whatever has focus.
 #[cfg(target_os = "macos")]
 pub fn install_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 
     let menu = Menu::default(app)?;
     let open = MenuItem::with_id(app, MENU_OPEN_ID, "Open…", true, Some("CmdOrCtrl+O"))?;
+    let settings = MenuItem::with_id(
+        app,
+        MENU_SETTINGS_ID,
+        "Settings…",
+        true,
+        Some("CmdOrCtrl+,"),
+    )?;
+    // The first submenu is the app menu: About, separator, then ours.
+    if let Some(item) = menu.items()?.first()
+        && let Some(sub) = item.as_submenu()
+    {
+        sub.insert(&settings, 2)?;
+        sub.insert(&PredefinedMenuItem::separator(app)?, 3)?;
+    }
     for item in menu.items()? {
         if let Some(sub) = item.as_submenu()
             && sub.text()? == "File"

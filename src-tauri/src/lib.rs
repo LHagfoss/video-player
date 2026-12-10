@@ -1,8 +1,10 @@
 mod cli;
 mod commands;
+mod default_player;
 mod glass;
 mod open_panel;
 mod player;
+mod settings;
 mod timing;
 mod video;
 
@@ -95,6 +97,13 @@ pub fn run() {
                 eprintln!("[player] failed to load initial file: {e}");
             }
 
+            let settings =
+                settings::SettingsStore::load(app.path().app_config_dir()?.join("settings.json"));
+            if let Err(e) = player.set_sub_scale(settings.get().sub_scale) {
+                eprintln!("[settings] {e}");
+            }
+            app.manage(settings);
+
             // 4. Hide traffic lights at rest when opening directly into a video.
             if has_initial {
                 video::set_chrome_visible(&window, false);
@@ -131,7 +140,11 @@ pub fn run() {
                 open_panel::install_menu(app.handle())?;
                 let menu_window = window.clone();
                 let menu_player = Arc::clone(&player);
-                app.on_menu_event(move |_, event| {
+                app.on_menu_event(move |handle, event| {
+                    if event.id() == open_panel::MENU_SETTINGS_ID {
+                        let _ = handle.emit(commands::SETTINGS_EVENT_NAME, ());
+                        return;
+                    }
                     if event.id() != open_panel::MENU_OPEN_ID {
                         return;
                     }
@@ -166,6 +179,11 @@ pub fn run() {
             commands::toggle_fullscreen,
             commands::start_dragging,
             commands::set_aspect_ratio,
+            commands::settings_get,
+            commands::settings_set,
+            commands::player_set_sub_delay,
+            commands::is_default_player,
+            commands::make_default_player,
             commands::ui_ready,
         ])
         .build(tauri::generate_context!())

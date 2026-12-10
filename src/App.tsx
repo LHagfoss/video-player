@@ -10,14 +10,17 @@ import {
   toggleMute,
   togglePause,
 } from "./ipc/player";
+import { listenOpenSettings } from "./ipc/settings";
 import { formatTimePadded } from "./lib/time";
 import { initPlayerBridge, usePlayerStore } from "./state/player";
+import { loadSettings, useSettingsStore } from "./state/settings";
 import { aspectRatioLabel, useUiStore } from "./state/ui";
 import { HudPill } from "./ui/HudPill";
 import { TopBar } from "./ui/TopBar";
 import { Welcome } from "./ui/Welcome";
 
 const Osc = lazy(() => import("./ui/Osc"));
+const SettingsPanel = lazy(() => import("./ui/SettingsPanel"));
 const IDLE_HIDE_MS = 2000;
 
 export function App() {
@@ -25,6 +28,8 @@ export function App() {
   const chromeVisible = useUiStore((s) => s.chromeVisible);
   const setChromeVisible = useUiStore((s) => s.setChromeVisible);
   const showHud = useUiStore((s) => s.showHud);
+
+  const settingsOpen = useUiStore((s) => s.settingsOpen);
 
   const [pointerInside, setPointerInside] = useState(false);
 
@@ -43,6 +48,14 @@ export function App() {
       cleanup = fn;
     });
     return () => cleanup?.();
+  }, []);
+
+  // Load saved settings, and open the panel from the app menu (Cmd+,).
+  useEffect(() => {
+    loadSettings();
+    const unlisten = listenOpenSettings(() => useUiStore.getState().setSettingsOpen(true));
+    unlisten.catch(() => {});
+    return () => void unlisten.then((fn) => fn()).catch(() => {});
   }, []);
 
   // Keep native traffic lights in sync with chrome visibility.
@@ -67,8 +80,8 @@ export function App() {
   const scheduleIdleHide = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     idleTimerRef.current = setTimeout(() => {
-      const { hoveringChrome } = useUiStore.getState();
-      if (!hoveringChrome && usePlayerStore.getState().hasFile) {
+      const { hoveringChrome, settingsOpen } = useUiStore.getState();
+      if (!hoveringChrome && !settingsOpen && usePlayerStore.getState().hasFile) {
         useUiStore.getState().setChromeVisible(false);
       }
     }, IDLE_HIDE_MS);
@@ -81,6 +94,11 @@ export function App() {
     }
     scheduleIdleHide();
   }, [scheduleIdleHide, setChromeVisible]);
+
+  // Controls stay up while settings are open and go back to idling after.
+  useEffect(() => {
+    if (settingsOpen !== null) revealChrome();
+  }, [settingsOpen, revealChrome]);
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -106,7 +124,8 @@ export function App() {
         case "ArrowLeft":
         case "ArrowRight": {
           e.preventDefault();
-          const step = (e.shiftKey ? 15 : 5) * (e.key === "ArrowRight" ? 1 : -1);
+          const base = useSettingsStore.getState().seek_step;
+          const step = (e.shiftKey ? base * 3 : base) * (e.key === "ArrowRight" ? 1 : -1);
           const target = Math.min(player.duration, Math.max(0, player.timePos + step));
           player.setLocalTimePos(target);
           void seekRelative(step).catch(() => {});
@@ -164,6 +183,7 @@ export function App() {
   const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
     const player = usePlayerStore.getState();
     if (!player.hasFile) return;
+    const { scroll_seek, scroll_volume, scroll_speed } = useSettingsStore.getState();
 
     const now = performance.now();
     if (now > wheelAxisRef.current.resetAt) {
@@ -172,8 +192,8 @@ export function App() {
     wheelAxisRef.current.resetAt = now + 180;
 
     if (wheelAxisRef.current.axis === "x") {
-      if (Math.abs(e.deltaX) < 0.5) return;
-      const deltaSec = e.deltaX * 0.08;
+      if (!scroll_seek || Math.abs(e.deltaX) < 0.5) return;
+      const deltaSec = e.deltaX * 0.08 * scroll_speed;
       pendingSeekRef.current += deltaSec;
 
       const target = Math.min(
@@ -192,8 +212,8 @@ export function App() {
           }
         }, 32);
       }
-    } else if (Math.abs(e.deltaY) >= 0.5) {
-      const next = Math.min(150, Math.max(0, player.volume - e.deltaY * 0.25));
+    } else if (scroll_volume && Math.abs(e.deltaY) >= 0.5) {
+      const next = Math.min(150, Math.max(0, player.volume - e.deltaY * 0.25 * scroll_speed));
       player.setLocalVolume(next);
       void setVolume(next).catch(() => {});
       showHud("Volume", `${Math.round(next)}%`);
@@ -206,7 +226,21 @@ export function App() {
     }
   };
 
-  if (!hasFile) return <Welcome />;
+  const settingsPanel =
+    settingsOpen === null ? null : (
+      <Suspense>
+        <SettingsPanel />
+      </Suspense>
+    );
+
+  if (!hasFile) {
+    return (
+      <>
+        <Welcome />
+        {settingsPanel}
+      </>
+    );
+  }
 
   return (
     <main
@@ -221,7 +255,7 @@ export function App() {
       onPointerLeave={() => {
         setPointerInside(false);
         if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-        setChromeVisible(false);
+        if (!settingsOpen) setChromeVisible(false);
       }}
       onMouseDown={handleSurfaceMouseDown}
       onDoubleClick={(e) => {
@@ -237,6 +271,7 @@ export function App() {
       <Suspense>
         <Osc />
       </Suspense>
+      {settingsPanel}
     </main>
   );
 }
