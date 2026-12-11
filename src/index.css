@@ -142,10 +142,8 @@ body,
     translate: -6px 0;
     scale: 0.97;
   }
-  .settings-glass {
-    transform-origin: top right;
-  }
   .settings-hidden {
+    translate: 0 8px;
     scale: 0.96;
   }
   @starting-style {
@@ -169,6 +167,140 @@ body,
     opacity: 1;
     scale: 1;
   }
+}
+
+/* Not in a layer, so its shadow beats the glass utility's. */
+.settings-panel {
+  width: min(660px, calc(100vw - 48px));
+  height: min(440px, calc(100vh - 88px));
+  /* Dims the video around the panel, not behind its glass. */
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px var(--color-fill),
+    0 0 0 100vmax rgba(0, 0, 0, 0.22);
+}
+
+/* Slider whose knob pops out when pointed at (`src/ui/Slider.tsx`). */
+.pop-range {
+  --knob: 16px;
+  position: relative;
+  display: block;
+  width: 180px;
+  min-width: 72px;
+  height: 24px;
+}
+.pop-range > input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.pop-range::before,
+.pop-range::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.pop-range::before {
+  inset-inline: 0;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--color-track-fill) calc(var(--knob) / 2 + var(--at) * (100% - var(--knob))),
+    var(--color-track) 0
+  );
+  transition: height 320ms var(--ease-spring);
+}
+/* Marks the normal value. */
+.pop-range::after {
+  left: calc(var(--knob) / 2 + var(--normal) * (100% - var(--knob)) - 1px);
+  width: 2px;
+  height: 11px;
+  border-radius: 1px;
+  background: var(--color-track);
+}
+.pop-range:hover::before,
+.pop-range:focus-within::before {
+  height: 8px;
+}
+.pop-range:active::before {
+  height: 10px;
+}
+.pop-range > input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 9999px;
+  background: var(--color-knob);
+  box-shadow: var(--shadow-knob);
+  transition: scale 320ms var(--ease-spring);
+}
+.pop-range > input:hover::-webkit-slider-thumb {
+  scale: 1.15;
+}
+.pop-range > input:active::-webkit-slider-thumb {
+  scale: 1.3;
+}
+.pop-range > input:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    var(--shadow-knob),
+    0 0 0 3px var(--color-fill-strong);
+}
+
+/* Floating scroll thumb (`src/ui/ScrollArea.tsx`). */
+.scroll-view {
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-top, 0px),
+    #000 calc(100% - var(--fade-bottom, 0px)),
+    transparent
+  );
+}
+.scroll-view::-webkit-scrollbar {
+  display: none;
+}
+.scroll-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 220ms var(--ease-snappy);
+}
+.scroll-thumb::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 4px;
+  width: 4px;
+  border-radius: 9999px;
+  background: var(--color-track);
+  transition:
+    width 320ms var(--ease-spring),
+    background-color 200ms var(--ease-snappy);
+}
+.scroll-area:hover > .scroll-thumb,
+.scroll-thumb[data-scrolling],
+.scroll-thumb[data-grabbed] {
+  opacity: 1;
+}
+.scroll-thumb:hover::after,
+.scroll-thumb[data-grabbed]::after {
+  width: 8px;
+  background: var(--color-track-fill);
 }
 
 /* Clamp the dragged panel to the window, including during resize. */

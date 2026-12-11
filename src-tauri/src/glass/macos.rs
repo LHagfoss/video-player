@@ -129,10 +129,12 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
                             NSAutoresizingMaskOptions::ViewMaxXMargin
                                 | NSAutoresizingMaskOptions::ViewMinYMargin
                         }
-                        // Anchored to top-right.
+                        // Stays in the middle.
                         "settings" => {
                             NSAutoresizingMaskOptions::ViewMinXMargin
+                                | NSAutoresizingMaskOptions::ViewMaxXMargin
                                 | NSAutoresizingMaskOptions::ViewMinYMargin
+                                | NSAutoresizingMaskOptions::ViewMaxYMargin
                         }
                         _ => NSAutoresizingMaskOptions::ViewNotSizable,
                     };
@@ -148,18 +150,15 @@ pub fn set_glass_rects(window: &WebviewWindow, rects: Vec<GlassRect>) {
 
                 // Compute native frame anchored to the live container size so async WKWebView
                 // layout updates never fight NSAutoresizingMask during window resize.
+                let or = |v: f64, fallback: f64| if v > 0.5 { v } else { fallback };
+                let ref_w = or(rect.viewport_w, container_w);
+                let ref_h = or(rect.viewport_h, container_h);
                 let (ns_x, ns_y) = match rect.id.as_str() {
+                    "settings" => (
+                        rect.x + (container_w - ref_w) * 0.5,
+                        ref_h - rect.y - rect.height + (container_h - ref_h) * 0.5,
+                    ),
                     "osc" | "tracks" => {
-                        let ref_w = if rect.viewport_w > 0.5 {
-                            rect.viewport_w
-                        } else {
-                            container_w
-                        };
-                        let ref_h = if rect.viewport_h > 0.5 {
-                            rect.viewport_h
-                        } else {
-                            container_h
-                        };
                         let bottom_inset = (ref_h - rect.y - rect.height).max(0.0);
                         (rect.x + (container_w - ref_w) * 0.5, bottom_inset)
                     }

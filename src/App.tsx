@@ -5,8 +5,6 @@ import {
   setChromeVisible as setNativeChromeVisible,
   setCursorVisible as setNativeCursorVisible,
   setVolume,
-  startDragging,
-  toggleFullscreen,
 } from "./ipc/player";
 import { listenOpenSettings } from "./ipc/settings";
 import { haptic, installHaptics } from "./lib/haptics";
@@ -164,12 +162,6 @@ export function App() {
     }
   };
 
-  const handleSurfaceMouseDown = (e: React.MouseEvent<HTMLElement>) => {
-    if (e.button === 0 && e.detail === 1 && e.target === e.currentTarget) {
-      void startDragging().catch(() => {});
-    }
-  };
-
   const settingsPanel =
     settingsOpen === null ? null : (
       <Suspense>
@@ -200,12 +192,6 @@ export function App() {
         setPointerInside(false);
         if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
         if (!panelOpen) setChromeVisible(false);
-      }}
-      onMouseDown={handleSurfaceMouseDown}
-      onDoubleClick={(e) => {
-        if (e.target === e.currentTarget) {
-          void toggleFullscreen().catch(() => {});
-        }
       }}
       onWheel={handleWheel}
       className="relative h-full w-full overflow-hidden bg-transparent text-fg"
