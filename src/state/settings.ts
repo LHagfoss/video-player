@@ -7,6 +7,10 @@ interface SettingsStore extends Settings {
   update: (patch: Partial<Settings>) => void;
 }
 
+/** Dragging a slider changes settings faster than they are worth saving. */
+const SAVE_EVERY_MS = 100;
+let saving = false;
+
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
   // Same defaults as `src-tauri/src/settings.rs`, until the saved ones arrive.
   seek_step: 5,
@@ -18,8 +22,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   saveError: null,
   update: (patch) => {
     set({ ...patch, saveError: null });
-    const { saveError: _, update: __, ...settings } = get();
-    saveSettings(settings).catch((err) => set({ saveError: String(err) }));
+    if (saving) return;
+    saving = true;
+    setTimeout(() => {
+      saving = false;
+      const { saveError: _, update: __, ...settings } = get();
+      saveSettings(settings).catch((err) => set({ saveError: String(err) }));
+    }, SAVE_EVERY_MS);
   },
 }));
 

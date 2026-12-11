@@ -11,6 +11,7 @@ import {
   nextAspectRatio,
   playPause,
 } from "../lib/shortcuts";
+import { installSurface } from "../lib/surface";
 import { usePlayerStore } from "../state/player";
 import { aspectRatioLabel, useUiStore } from "../state/ui";
 import { Glass } from "./Glass";
@@ -111,6 +112,7 @@ export default function Osc() {
 
   // Here rather than in App: this chunk loads with the first video.
   useEffect(() => installShortcuts(), []);
+  useEffect(() => installSurface(), []);
   useEffect(() => installResumeHud(), []);
 
   return (
